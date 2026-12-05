@@ -1,0 +1,65 @@
+from pathlib import Path
+import json
+import tempfile
+import unittest
+from lab import Runtime,Step,Tool
+from lab import run
+
+class AgenticTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.db=Path(self.tmp.name)/'run.sqlite'
+    def test_dependencies_pause_resume_and_cached_results(self):
+        calls=[]
+        def tool(args,inputs,key):calls.append(key);return {'n':len(calls)}
+        steps=[Step('a','tool'),Step('b','tool',('a',))]
+        r=Runtime(self.db,steps,{'tool':Tool(tool)})
+        self.assertEqual(r.advance(max_calls=1)['status'],'paused')
+        self.assertEqual(r.advance()['status'],'completed')
+        self.assertEqual(r.advance()['used_calls'],2)
+        self.assertEqual(len(calls),2)
+    def test_retry_keys_and_budget_persist(self):
+        keys=[]
+        def flaky(a,i,k):
+            keys.append(k)
+            if len(keys)==1:raise OSError('temporary')
+            return {'ok':True}
+        r=Runtime(self.db,[Step('a','x')],{'x':Tool(flaky)},budget=2)
+        result=r.advance();self.assertEqual(result['status'],'completed');self.assertEqual(keys[0],keys[1])
+        self.assertEqual(result['used_calls'],2)
+    def test_budget_exhaustion_stops_callbacks(self):
+        def fail(*a):raise RuntimeError('nope')
+        r=Runtime(self.db,[Step('a','x',attempts=5)],{'x':Tool(fail)},budget=2)
+        self.assertEqual(r.advance()['status'],'budget_exhausted');self.assertEqual(r.advance()['used_calls'],2)
+    def test_cycles_unknown_dependencies_and_unsafe_tools(self):
+        tool=Tool(lambda *a:{})
+        for steps in [[Step('a','x',('a',))],[Step('a','x',('missing',))],[Step('a','missing')],[Step('a','x'),Step('a','x')]]:
+            with self.assertRaises(ValueError):Runtime(self.db,steps,{'x':tool})
+        with self.assertRaises(ValueError):Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},replay_safe=False)})
+    def test_changed_plan_or_tool_version_rejected(self):
+        r=Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{})});r.advance()
+        with self.assertRaises(ValueError):Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},version='2')}).advance()
+    def test_guard_skips_without_spending_tool_budget(self):
+        steps=[Step('a','x'),Step('b','never',('a',),when=('a','go'))]
+        r=Runtime(self.db,steps,{'x':Tool(lambda *a:{'go':False}),'never':Tool(lambda *a:(_ for _ in ()).throw(AssertionError()))})
+        result=r.advance();self.assertEqual(result['status'],'completed');self.assertEqual(result['steps']['b']['status'],'skipped');self.assertEqual(result['used_calls'],1)
+    def test_crash_recovery_preserves_attempt_cost(self):
+        def crash(*args):raise KeyboardInterrupt()
+        steps=[Step('a','x')]
+        with self.assertRaises(KeyboardInterrupt):Runtime(self.db,steps,{'x':Tool(crash)}).advance()
+        result=Runtime(self.db,steps,{'x':Tool(lambda *a:{'recovered':True})}).advance()
+        self.assertEqual(result['used_calls'],2);self.assertEqual(result['status'],'completed')
+        self.assertIn('recovered',[e['kind'] for e in result['events']])
+    def test_nonjson_output_and_terminal_failure_block_dependents(self):
+        steps=[Step('a','bad',attempts=1),Step('b','good',('a',))]
+        result=Runtime(self.db,steps,{'bad':Tool(lambda *a:float('nan')),'good':Tool(lambda *a:{})}).advance()
+        self.assertEqual(result['status'],'failed');self.assertEqual(result['steps']['b']['status'],'pending')
+    def test_real_goal_critic_repairs_same_checkpoint(self):
+        root=Path(self.tmp.name)/'demo'
+        import os
+        manifest=Path(os.environ['CAPTION_DATASET_MANIFEST'])
+        a=run(manifest,root,slice_calls=2);self.assertEqual(a['status'],'paused')
+        b=run(manifest,root);self.assertEqual(b['status'],'completed');self.assertEqual(b['used_calls'],5)
+        self.assertTrue(b['steps']['critic']['result']['needs_repair'])
+        self.assertTrue(b['steps']['final']['result']['verified_complete'])
+        self.assertEqual(b['steps']['short']['result']['checkpoint_sha256'],b['steps']['repair']['result']['checkpoint_sha256'])
+        self.assertEqual(run(manifest,root)['used_calls'],5)

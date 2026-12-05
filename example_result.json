@@ -1,0 +1,57 @@
+{
+  "status": "completed",
+  "used_calls": 5,
+  "initial": {
+    "cap": 2,
+    "checkpoint_sha256": "bb2e6c00730f13994aea5773975810afb4da7f7ce006546e8a36a75330922b37",
+    "metrics": {
+      "beam": {
+        "completed": 0,
+        "exact_matches": 0,
+        "model_calls": 12,
+        "records": 3,
+        "repeated_bigrams": 0,
+        "repeated_unigrams": 0,
+        "truncated": 3
+      },
+      "greedy": {
+        "completed": 0,
+        "exact_matches": 0,
+        "model_calls": 6,
+        "records": 3,
+        "repeated_bigrams": 0,
+        "repeated_unigrams": 0,
+        "truncated": 3
+      }
+    }
+  },
+  "critic": {
+    "needs_repair": true,
+    "reason": "Expand cap if either decoder is truncated"
+  },
+  "final": {
+    "checkpoint_sha256": "bb2e6c00730f13994aea5773975810afb4da7f7ce006546e8a36a75330922b37",
+    "metrics": {
+      "beam": {
+        "completed": 3,
+        "exact_matches": 3,
+        "model_calls": 66,
+        "records": 3,
+        "repeated_bigrams": 0,
+        "repeated_unigrams": 0,
+        "truncated": 0
+      },
+      "greedy": {
+        "completed": 3,
+        "exact_matches": 3,
+        "model_calls": 9,
+        "records": 3,
+        "repeated_bigrams": 0,
+        "repeated_unigrams": 0,
+        "truncated": 0
+      }
+    },
+    "verified_complete": true
+  },
+  "data": "authored synthetic RGB fixtures; not real-world evaluation"
+}
