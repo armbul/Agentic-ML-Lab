@@ -8,6 +8,34 @@ from lab import run
 class AgenticTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.db=Path(self.tmp.name)/'run.sqlite'
+    def test_invalid_tool_output_retries_before_dependents(self):
+        def validate(value):
+            if type(value) is not dict or type(value.get('count')) is not int:
+                raise ValueError('Expected integer count')
+        outputs = iter([{'count': True}, {'count': 3}])
+        result = Runtime(self.db, [Step('a','x'), Step('b','y',('a',))], {
+            'x': Tool(lambda *args: next(outputs), validate=validate),
+            'y': Tool(lambda args, inputs, key: inputs['a']['count']),
+        }).advance()
+        self.assertEqual(result['steps']['b']['result'], 3)
+        self.assertEqual(result['used_calls'], 3)
+
+    def test_completed_run_rejects_changed_or_missing_checkpoint(self):
+        import os
+        manifest = Path(os.environ['CAPTION_DATASET_MANIFEST'])
+        root = self.db.parent / 'artifact-test'
+        self.assertEqual(run(manifest, root)['status'], 'completed')
+        checkpoint = root / 'model.npz'
+        original = checkpoint.read_bytes()
+        checkpoint.write_bytes(original + b'changed')
+        with self.assertRaisesRegex(ValueError, 'Cached result for train.*differ'):
+            run(manifest, root)
+        checkpoint.unlink()
+        with self.assertRaisesRegex(ValueError, 'Cached result for train'):
+            run(manifest, root)
+        checkpoint.write_bytes(original)
+        self.assertEqual(run(manifest, root)['used_calls'], 5)
+
     def test_dependencies_pause_resume_and_cached_results(self):
         calls=[]
         def tool(args,inputs,key):calls.append(key);return {'n':len(calls)}

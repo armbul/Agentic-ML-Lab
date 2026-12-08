@@ -11,3 +11,5 @@
 7. Optional human review for selected effectful actions. No automatic paid services.
 
 This is a long-term system roadmap. Unimplemented items are not available features.
+
+December 9 update. Added opt-in output validators and revalidation of the stored training checkpoint receipt. The synthetic demo completed in five calls. All 11 tests passed, including modified and missing artifact rejection. Next add evaluator and critic contracts.

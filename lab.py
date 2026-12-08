@@ -25,6 +25,7 @@ class Tool:
     call: object
     version: str='1'
     replay_safe: bool=True
+    validate: object=None
 
 class Runtime:
     def __init__(self, path, steps, toolbox, *, budget=8):
@@ -66,6 +67,16 @@ class Runtime:
                     db.execute('insert into run values(?,0)',(self.fingerprint,))
                     db.executemany('insert into steps values(?,"pending",0,null,null)',[(s.name,) for s in self.steps])
                     db.commit()
+                # Check stored successes before spending another call, including on completed runs.
+                for step in self.steps:
+                    validator = self.tools[step.tool].validate
+                    row = db.execute('select result from steps where name=? and status="succeeded"',
+                                     (step.name,)).fetchone()
+                    if validator is not None and row is not None:
+                        try:
+                            validator(json.loads(row[0]))
+                        except (ValueError, TypeError, OSError) as error:
+                            raise ValueError(f'Cached result for {step.name} is invalid: {error}') from error
                 # A crash can leave a committed start with no committed finish.
                 for name, in db.execute('select name from steps where status="running"').fetchall():
                     db.execute('update steps set status="pending" where name=?',(name,)); self._event(db,name,'recovered')
@@ -95,6 +106,9 @@ class Runtime:
                         key=digest({'plan':self.fingerprint,'step':s.name})
                         result=self.tools[s.tool].call(copy.deepcopy(s.args or {}),inputs,key)
                         frozen=canonical(result)
+                        validator = self.tools[s.tool].validate
+                        if validator is not None:
+                            validator(json.loads(frozen))
                     except Exception as oops:
                         status='pending' if state['attempts']+1<s.attempts else 'failed'
                         db.execute('update steps set status=?,error=? where name=?',(status,type(oops).__name__+': '+str(oops),s.name))
@@ -148,7 +162,18 @@ def run(manifest, output, *, slice_calls=None):
            Step('short','evaluate',('train',),{'cap':2}),Step('critic','critic',('short',)),
            Step('repair','evaluate',('train','critic'),{'cap':8},when=('critic','needs_repair')),
            Step('final','final',('short','repair'))]
-    registry={'train':Tool(train),'evaluate':Tool(evaluate),'critic':Tool(critic),'final':Tool(final)}
+    def checkpoint_contract(value):
+        if type(value) is not dict or set(value) != {'checkpoint_sha256'}:
+            raise ValueError('Expected a checkpoint receipt')
+        fingerprint = value['checkpoint_sha256']
+        if (type(fingerprint) is not str or len(fingerprint) != 64
+                or any(c not in '0123456789abcdef' for c in fingerprint)):
+            raise ValueError('Expected a lowercase SHA-256 digest')
+        if hashlib.sha256((root/'model.npz').read_bytes()).hexdigest() != fingerprint:
+            raise ValueError('Checkpoint bytes differ from receipt')
+
+    registry={'train':Tool(train, validate=checkpoint_contract),
+              'evaluate':Tool(evaluate),'critic':Tool(critic),'final':Tool(final)}
     result=Runtime(root/'run.sqlite',steps,registry,budget=8).advance(max_calls=slice_calls)
     (root/'status.json').write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')
     return result

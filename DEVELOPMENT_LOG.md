@@ -18,3 +18,9 @@ The public standalone repository distributes the tested runtime and adapter as
 lab.py, with a pinned caption-tool dependency and nine passing standalone tests.
 The owner explicitly authorized Public visibility. Next development belongs in
 armbul/Agentic-ML-Lab; the earlier caption-repo copy is a historical incubator.
+
+## 2026-12-09
+
+Added opt-in output validators and revalidation of the stored training checkpoint receipt. The synthetic demo completed in five calls. All 11 tests passed, including modified and missing artifact rejection. Next add evaluator and critic contracts.
+
+Development was AI-assisted.
