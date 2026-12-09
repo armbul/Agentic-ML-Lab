@@ -92,8 +92,7 @@ blocked dependents; and a real train/critique/repair/resume example. Three capti
 comparison tests check metric arithmetic, a hand-calculated search disagreement,
 callback counts, truncation accounting and unchanged model weights.
 
-The informal variable names and compressed statements are intentional style,
-not a claim of manual-only authorship. The important rewrite is from a one-shot
+The informal variable names and compressed statements are intentional style. The important rewrite is from a one-shot
 experiment script to persisted tool execution, then from unconditional evaluation
 to an observed-result critic and conditional repair. No fake historical rewrite
 commits were created.

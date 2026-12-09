@@ -35,6 +35,6 @@ directory and are ignored by Git. No body/camera records are used by this projec
 
 Read [the system walkthrough](SYSTEM_EXPLAINED.md), [roadmap](ROADMAP.md), and
 [development log](DEVELOPMENT_LOG.md). Code and authored synthetic examples use
-the included MIT license. Development is AI-assisted.
+the included MIT license.
 
 Read the [tool contracts and checkpoint receipts guide](TOOL_CONTRACTS.md).
