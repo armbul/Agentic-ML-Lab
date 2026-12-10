@@ -38,3 +38,6 @@ Read [the system walkthrough](SYSTEM_EXPLAINED.md), [roadmap](ROADMAP.md), and
 the included MIT license.
 
 Read the [tool contracts and checkpoint receipts guide](TOOL_CONTRACTS.md).
+Evaluator and critic outputs now have exact schemas and cross-field checks, so a
+JSON-shaped but internally inconsistent result cannot silently drive repair.
+

@@ -11,6 +11,40 @@ import sqlite3
 def canonical(thing): return json.dumps(thing,sort_keys=True,separators=(',',':'),allow_nan=False)
 def digest(thing): return hashlib.sha256(canonical(thing).encode()).hexdigest()
 
+METRIC_FIELDS={'records','exact_matches','completed','truncated','repeated_unigrams','repeated_bigrams','model_calls'}
+
+def _sha256(value):
+    return (type(value) is str and len(value)==64
+            and all(c in '0123456789abcdef' for c in value))
+
+def evaluation_contract(value):
+    if type(value) is not dict or set(value) != {'checkpoint_sha256','metrics','cap'}:
+        raise ValueError('Expected evaluation receipt, metrics and cap')
+    if not _sha256(value['checkpoint_sha256']): raise ValueError('Invalid checkpoint SHA-256')
+    if type(value['cap']) is not int or value['cap'] < 1: raise ValueError('Invalid decode cap')
+    metrics=value['metrics']
+    if type(metrics) is not dict or set(metrics) != {'greedy','beam'}:
+        raise ValueError('Expected greedy and beam metrics')
+    for name,row in metrics.items():
+        if type(row) is not dict or set(row) != METRIC_FIELDS:
+            raise ValueError(f'Invalid {name} metric fields')
+        if any(type(row[k]) is not int or row[k] < 0 for k in METRIC_FIELDS):
+            raise ValueError(f'{name} metrics must be nonnegative integers')
+        if row['completed'] + row['truncated'] != row['records']:
+            raise ValueError(f'{name} completion counts do not match records')
+        if row['exact_matches'] > row['records']:
+            raise ValueError(f'{name} exact matches exceed records')
+        if row['records'] and row['model_calls'] < row['records']:
+            raise ValueError(f'{name} model calls are implausibly low')
+
+def critic_contract(value):
+    if type(value) is not dict or set(value) != {'needs_repair','reason'}:
+        raise ValueError('Expected critic decision and reason')
+    if type(value['needs_repair']) is not bool:
+        raise ValueError('Critic decision must be boolean')
+    if type(value['reason']) is not str or not value['reason'].strip():
+        raise ValueError('Critic reason must be nonempty text')
+
 @dataclass(frozen=True)
 class Step:
     name: str
@@ -166,14 +200,14 @@ def run(manifest, output, *, slice_calls=None):
         if type(value) is not dict or set(value) != {'checkpoint_sha256'}:
             raise ValueError('Expected a checkpoint receipt')
         fingerprint = value['checkpoint_sha256']
-        if (type(fingerprint) is not str or len(fingerprint) != 64
-                or any(c not in '0123456789abcdef' for c in fingerprint)):
+        if not _sha256(fingerprint):
             raise ValueError('Expected a lowercase SHA-256 digest')
         if hashlib.sha256((root/'model.npz').read_bytes()).hexdigest() != fingerprint:
             raise ValueError('Checkpoint bytes differ from receipt')
 
     registry={'train':Tool(train, validate=checkpoint_contract),
-              'evaluate':Tool(evaluate),'critic':Tool(critic),'final':Tool(final)}
+              'evaluate':Tool(evaluate, validate=evaluation_contract),
+              'critic':Tool(critic, validate=critic_contract),'final':Tool(final)}
     result=Runtime(root/'run.sqlite',steps,registry,budget=8).advance(max_calls=slice_calls)
     (root/'status.json').write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')
     return result
@@ -183,3 +217,4 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--manifest',required=True);p.add_argument('--output',required=True);p.add_argument('--slice-calls',type=int)
     a=p.parse_args();print(json.dumps(run(a.manifest,a.output,slice_calls=a.slice_calls),indent=2,allow_nan=False))
 if __name__=='__main__':main()
+

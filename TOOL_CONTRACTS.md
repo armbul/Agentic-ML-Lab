@@ -21,6 +21,15 @@ and rejection of both modified and missing checkpoints on resume.
 
 Validators are opt-in and should be read-only. The tool version remains the
 author-controlled marker for incompatible changes. The training receipt
-validation works with existing valid receipts. Other demo tools still use
-their original validation, and file checks do not lock out external writers.
-Next define evaluation and critic schemas with cross-field checks.
+validation works with existing valid receipts.
+
+Evaluation results now require an exact checkpoint receipt, positive integer cap,
+both decoder rows and exact metric fields. Counts must be nonnegative integers,
+not Booleans. Completed plus truncated must equal records, exact matches cannot
+exceed records, and a nonempty evaluation needs at least one model call per
+record. Critic output requires exactly one Boolean decision and a nonempty text
+reason. These validators also inspect cached successful results before resume.
+
+File checks do not lock out external writers. The next contract layer should
+declare tool capabilities and the files each tool may read or replace.
+

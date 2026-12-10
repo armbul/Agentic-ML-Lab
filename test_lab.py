@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 import tempfile
 import unittest
-from lab import Runtime,Step,Tool
+from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
@@ -19,6 +19,26 @@ class AgenticTests(unittest.TestCase):
         }).advance()
         self.assertEqual(result['steps']['b']['result'], 3)
         self.assertEqual(result['used_calls'], 3)
+
+    def test_evaluation_contract_rejects_bool_and_bad_totals(self):
+        row = {'records':3,'exact_matches':2,'completed':2,'truncated':1,
+               'repeated_unigrams':0,'repeated_bigrams':0,'model_calls':3}
+        value = {'checkpoint_sha256':'a'*64,'metrics':{'greedy':dict(row),'beam':dict(row)},'cap':8}
+        evaluation_contract(value)
+        value['metrics']['beam']['records'] = True
+        with self.assertRaisesRegex(ValueError, 'nonnegative integers'):
+            evaluation_contract(value)
+        value['metrics']['beam']['records'] = 3
+        value['metrics']['beam']['truncated'] = 2
+        with self.assertRaisesRegex(ValueError, 'completion counts'):
+            evaluation_contract(value)
+
+    def test_critic_contract_requires_explicit_decision_and_reason(self):
+        critic_contract({'needs_repair':False,'reason':'All decodes completed'})
+        with self.assertRaisesRegex(ValueError, 'boolean'):
+            critic_contract({'needs_repair':0,'reason':'no'})
+        with self.assertRaisesRegex(ValueError, 'nonempty'):
+            critic_contract({'needs_repair':True,'reason':'  '})
 
     def test_completed_run_rejects_changed_or_missing_checkpoint(self):
         import os
@@ -91,3 +111,4 @@ class AgenticTests(unittest.TestCase):
         self.assertTrue(b['steps']['final']['result']['verified_complete'])
         self.assertEqual(b['steps']['short']['result']['checkpoint_sha256'],b['steps']['repair']['result']['checkpoint_sha256'])
         self.assertEqual(run(manifest,root)['used_calls'],5)
+
