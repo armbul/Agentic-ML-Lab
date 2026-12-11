@@ -3,7 +3,8 @@
 1. Implemented: durable DAG execution, retries, guarded critic/repair flow,
    persisted call budget, replay-safe tool contracts and real caption evaluation.
 2. Implemented: checkpoint artifact revalidation plus typed evaluator and critic
-   schemas with cross-field metric checks. Next: capability manifests.
+   schemas with cross-field metric checks and deny-before-call capability
+   manifests. Next: bounded subprocess workers.
 3. Bounded subprocess workers with timeouts, then concurrency for independent nodes.
 4. Pluggable local model planner producing validated plans; reject unknown actions.
 5. Critic evaluation suite with corrupted outputs, injection attempts, misleading
@@ -18,4 +19,9 @@ December 9 update. Added opt-in output validators and revalidation of the stored
 December 11 update. Added exact evaluator and critic schemas. Boolean values no
 longer pass as integer metrics, completion totals must match record totals, and
 critic decisions require explicit Booleans with reasons. All 13 tests passed.
+
+December 12 update. Added declared tool capabilities, explicit runtime grants and
+fingerprinting of both. Denied tools are rejected before callbacks run. All 15
+tests passed and the real workflow still completed in five calls. These labels
+are policy metadata, not an OS sandbox. Next add bounded subprocess workers.
 

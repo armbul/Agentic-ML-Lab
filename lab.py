@@ -60,16 +60,28 @@ class Tool:
     version: str='1'
     replay_safe: bool=True
     validate: object=None
+    capabilities: tuple=()
 
 class Runtime:
-    def __init__(self, path, steps, toolbox, *, budget=8):
+    def __init__(self, path, steps, toolbox, *, budget=8, allowed_capabilities=()):
         if type(budget) is not int or budget<1: raise ValueError('budget must be positive')
+        if (type(allowed_capabilities) is not tuple
+                or any(type(cap) is not str or not cap for cap in allowed_capabilities)
+                or len(set(allowed_capabilities)) != len(allowed_capabilities)):
+            raise ValueError('Allowed capabilities must be unique nonempty strings')
         self.path=Path(path).resolve(); self.steps=copy.deepcopy(tuple(steps)); self.tools=dict(toolbox); self.budget=budget
+        self.allowed_capabilities=frozenset(allowed_capabilities)
         names=[s.name for s in self.steps]
         if not names or len(names)!=len(set(names)): raise ValueError('Duplicate or empty plan')
         for s in self.steps:
             if not isinstance(s.name,str) or not s.name or s.tool not in self.tools: raise ValueError('Unknown tool or invalid step')
             if not self.tools[s.tool].replay_safe: raise ValueError('This runtime only accepts replay-safe tools')
+            caps=self.tools[s.tool].capabilities
+            if (type(caps) is not tuple or any(type(cap) is not str or not cap for cap in caps)
+                    or len(set(caps)) != len(caps)):
+                raise ValueError('Tool capabilities must be unique nonempty strings')
+            denied=set(caps)-self.allowed_capabilities
+            if denied: raise PermissionError(f'Tool {s.tool} requires denied capabilities: {sorted(denied)}')
             if type(s.attempts) is not int or s.attempts<1: raise ValueError('Invalid retry limit')
             if len(set(s.dependencies))!=len(s.dependencies) or any(d not in names for d in s.dependencies): raise ValueError('Bad dependencies')
             if s.when and (len(s.when)!=2 or s.when[0] not in s.dependencies): raise ValueError('Guard must reference a dependency')
@@ -80,7 +92,9 @@ class Runtime:
             if not ready: raise ValueError('Cyclic plan')
             done.update(ready)
         self.fingerprint=digest({'steps':[asdict(s) for s in self.steps], 'budget':budget,
-                                 'tools':{s.tool:self.tools[s.tool].version for s in self.steps}})
+                                 'allowed_capabilities':sorted(self.allowed_capabilities),
+                                 'tools':{s.tool:{'version':self.tools[s.tool].version,
+                                          'capabilities':list(self.tools[s.tool].capabilities)} for s in self.steps}})
         self.path.parent.mkdir(parents=True,exist_ok=True)
 
     def _event(self, db, step, kind, payload=None):
@@ -205,10 +219,15 @@ def run(manifest, output, *, slice_calls=None):
         if hashlib.sha256((root/'model.npz').read_bytes()).hexdigest() != fingerprint:
             raise ValueError('Checkpoint bytes differ from receipt')
 
-    registry={'train':Tool(train, validate=checkpoint_contract),
-              'evaluate':Tool(evaluate, validate=evaluation_contract),
-              'critic':Tool(critic, validate=critic_contract),'final':Tool(final)}
-    result=Runtime(root/'run.sqlite',steps,registry,budget=8).advance(max_calls=slice_calls)
+    registry={'train':Tool(train, validate=checkpoint_contract,
+                          capabilities=('model:compute','artifact:write')),
+              'evaluate':Tool(evaluate, validate=evaluation_contract,
+                              capabilities=('model:compute','artifact:read')),
+              'critic':Tool(critic, validate=critic_contract, capabilities=('analysis:compute',)),
+              'final':Tool(final, capabilities=('analysis:compute',))}
+    grants=('model:compute','artifact:write','artifact:read','analysis:compute')
+    result=Runtime(root/'run.sqlite',steps,registry,budget=8,
+                   allowed_capabilities=grants).advance(max_calls=slice_calls)
     (root/'status.json').write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')
     return result
 

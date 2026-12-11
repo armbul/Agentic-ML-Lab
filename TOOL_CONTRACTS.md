@@ -33,3 +33,7 @@ reason. These validators also inspect cached successful results before resume.
 File checks do not lock out external writers. The next contract layer should
 declare tool capabilities and the files each tool may read or replace.
 
+Capability manifests are now implemented and documented in
+[CAPABILITIES.md](CAPABILITIES.md). They provide deny-before-call runtime policy
+and durable authority fingerprints, but do not replace process isolation.
+

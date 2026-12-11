@@ -20,6 +20,26 @@ class AgenticTests(unittest.TestCase):
         self.assertEqual(result['steps']['b']['result'], 3)
         self.assertEqual(result['used_calls'], 3)
 
+    def test_denied_capability_blocks_tool_before_callback(self):
+        calls=[]
+        tool=Tool(lambda *args:calls.append('called'),capabilities=('artifact:write',))
+        with self.assertRaisesRegex(PermissionError, 'artifact:write'):
+            Runtime(self.db,[Step('a','writer')],{'writer':tool})
+        self.assertEqual(calls,[])
+        result=Runtime(self.db,[Step('a','writer')],{'writer':tool},
+                       allowed_capabilities=('artifact:write',)).advance()
+        self.assertEqual(result['status'],'completed')
+
+    def test_capability_manifest_is_validated_and_fingerprinted(self):
+        with self.assertRaisesRegex(ValueError, 'Tool capabilities'):
+            Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},capabilities=['network'])},
+                    allowed_capabilities=('network',))
+        tool=Tool(lambda *a:{},capabilities=('artifact:read',))
+        Runtime(self.db,[Step('a','x')],{'x':tool},
+                allowed_capabilities=('artifact:read',)).advance()
+        with self.assertRaisesRegex(ValueError, 'Plan or tool version changed'):
+            Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{})}).advance()
+
     def test_evaluation_contract_rejects_bool_and_bad_totals(self):
         row = {'records':3,'exact_matches':2,'completed':2,'truncated':1,
                'repeated_unigrams':0,'repeated_bigrams':0,'model_calls':3}

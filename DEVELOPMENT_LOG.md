@@ -35,3 +35,16 @@ still completes in five calls. All 13 standalone tests passed. New cases reject
 Boolean metric counts, inconsistent completion totals and vague critic output.
 Next add capability manifests before introducing bounded workers.
 
+## 2026-12-12: tool capability manifests
+
+Added immutable capability tuples to tool contracts and explicit capability
+grants to each runtime. Construction rejects malformed declarations and any tool
+whose requested labels are not granted, before creating state or invoking its
+callback. Manifests and grants now participate in the durable plan fingerprint.
+
+The synthetic workflow declares model compute, artifact read/write and analysis
+compute, and still finishes training, short evaluation, critique, repair and final
+verification in five calls. All 15 tests passed, including denial-before-callback
+and manifest-change fingerprint rejection. Labels do not sandbox Python code, so
+the next step is a bounded subprocess worker with independent time and file limits.
+
