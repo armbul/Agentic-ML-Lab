@@ -4,6 +4,7 @@ import copy
 import fcntl
 import hashlib
 import json
+import multiprocessing
 from pathlib import Path
 import sqlite3
 
@@ -45,6 +46,27 @@ def critic_contract(value):
     if type(value['reason']) is not str or not value['reason'].strip():
         raise ValueError('Critic reason must be nonempty text')
 
+def _worker_mouth(pipe, callback, args, inputs, key):
+    try:
+        value=callback(args,inputs,key);canonical(value);pipe.send(('ok',value))
+    except BaseException as error:
+        pipe.send(('error',type(error).__name__+': '+str(error)))
+    finally: pipe.close()
+
+def bounded_call(callback,args,inputs,key,timeout_seconds):
+    context=multiprocessing.get_context('fork')
+    parent,child=context.Pipe(duplex=False)
+    process=context.Process(target=_worker_mouth,args=(child,callback,args,inputs,key),daemon=True)
+    process.start();child.close();process.join(timeout_seconds)
+    if process.is_alive():
+        process.terminate();process.join();parent.close()
+        raise TimeoutError(f'Tool exceeded {timeout_seconds} seconds')
+    if not parent.poll():
+        code=process.exitcode;parent.close();raise RuntimeError(f'Worker exited without a result: {code}')
+    kind,payload=parent.recv();parent.close()
+    if kind=='error':raise RuntimeError('Worker '+payload)
+    return payload
+
 @dataclass(frozen=True)
 class Step:
     name: str
@@ -61,6 +83,7 @@ class Tool:
     replay_safe: bool=True
     validate: object=None
     capabilities: tuple=()
+    timeout_seconds: float|None=None
 
 class Runtime:
     def __init__(self, path, steps, toolbox, *, budget=8, allowed_capabilities=()):
@@ -82,6 +105,9 @@ class Runtime:
                 raise ValueError('Tool capabilities must be unique nonempty strings')
             denied=set(caps)-self.allowed_capabilities
             if denied: raise PermissionError(f'Tool {s.tool} requires denied capabilities: {sorted(denied)}')
+            timeout=self.tools[s.tool].timeout_seconds
+            if timeout is not None and (type(timeout) not in (int,float) or isinstance(timeout,bool) or timeout<=0):
+                raise ValueError('Tool timeout must be a positive number')
             if type(s.attempts) is not int or s.attempts<1: raise ValueError('Invalid retry limit')
             if len(set(s.dependencies))!=len(s.dependencies) or any(d not in names for d in s.dependencies): raise ValueError('Bad dependencies')
             if s.when and (len(s.when)!=2 or s.when[0] not in s.dependencies): raise ValueError('Guard must reference a dependency')
@@ -94,7 +120,8 @@ class Runtime:
         self.fingerprint=digest({'steps':[asdict(s) for s in self.steps], 'budget':budget,
                                  'allowed_capabilities':sorted(self.allowed_capabilities),
                                  'tools':{s.tool:{'version':self.tools[s.tool].version,
-                                          'capabilities':list(self.tools[s.tool].capabilities)} for s in self.steps}})
+                                          'capabilities':list(self.tools[s.tool].capabilities),
+                                          'timeout_seconds':self.tools[s.tool].timeout_seconds} for s in self.steps}})
         self.path.parent.mkdir(parents=True,exist_ok=True)
 
     def _event(self, db, step, kind, payload=None):
@@ -152,7 +179,10 @@ class Runtime:
                     try:
                         # Retry key survives crashes. Tool authors must honor replay safety.
                         key=digest({'plan':self.fingerprint,'step':s.name})
-                        result=self.tools[s.tool].call(copy.deepcopy(s.args or {}),inputs,key)
+                        tool=self.tools[s.tool]
+                        call_args=(copy.deepcopy(s.args or {}),inputs,key)
+                        result=(bounded_call(tool.call,*call_args,tool.timeout_seconds)
+                                if tool.timeout_seconds is not None else tool.call(*call_args))
                         frozen=canonical(result)
                         validator = self.tools[s.tool].validate
                         if validator is not None:
@@ -219,12 +249,12 @@ def run(manifest, output, *, slice_calls=None):
         if hashlib.sha256((root/'model.npz').read_bytes()).hexdigest() != fingerprint:
             raise ValueError('Checkpoint bytes differ from receipt')
 
-    registry={'train':Tool(train, validate=checkpoint_contract,
+    registry={'train':Tool(train, validate=checkpoint_contract, timeout_seconds=15,
                           capabilities=('model:compute','artifact:write')),
               'evaluate':Tool(evaluate, validate=evaluation_contract,
-                              capabilities=('model:compute','artifact:read')),
-              'critic':Tool(critic, validate=critic_contract, capabilities=('analysis:compute',)),
-              'final':Tool(final, capabilities=('analysis:compute',))}
+                              capabilities=('model:compute','artifact:read'),timeout_seconds=10),
+              'critic':Tool(critic, validate=critic_contract, capabilities=('analysis:compute',),timeout_seconds=2),
+              'final':Tool(final, capabilities=('analysis:compute',),timeout_seconds=2)}
     grants=('model:compute','artifact:write','artifact:read','analysis:compute')
     result=Runtime(root/'run.sqlite',steps,registry,budget=8,
                    allowed_capabilities=grants).advance(max_calls=slice_calls)

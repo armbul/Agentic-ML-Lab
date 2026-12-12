@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import tempfile
+import time
 import unittest
 from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
@@ -39,6 +40,29 @@ class AgenticTests(unittest.TestCase):
                 allowed_capabilities=('artifact:read',)).advance()
         with self.assertRaisesRegex(ValueError, 'Plan or tool version changed'):
             Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{})}).advance()
+
+    def test_bounded_worker_returns_json_and_uses_another_process(self):
+        import os
+        parent=os.getpid()
+        result=Runtime(self.db,[Step('a','x')],{
+            'x':Tool(lambda *a:{'pid':os.getpid()},timeout_seconds=2)}).advance()
+        self.assertEqual(result['status'],'completed')
+        self.assertNotEqual(result['steps']['a']['result']['pid'],parent)
+
+    def test_bounded_worker_timeout_is_terminal_and_counted(self):
+        def nap(*args):time.sleep(.5);return {'too_late':True}
+        started=time.monotonic()
+        result=Runtime(self.db,[Step('a','x',attempts=1)],{
+            'x':Tool(nap,timeout_seconds=.03)}).advance()
+        self.assertEqual(result['status'],'failed')
+        self.assertIn('TimeoutError',result['steps']['a']['error'])
+        self.assertEqual(result['used_calls'],1)
+        self.assertLess(time.monotonic()-started,.4)
+
+    def test_timeout_contract_rejects_bool_zero_and_negative(self):
+        for timeout in (True,0,-1):
+            with self.assertRaisesRegex(ValueError,'timeout'):
+                Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},timeout_seconds=timeout)})
 
     def test_evaluation_contract_rejects_bool_and_bad_totals(self):
         row = {'records':3,'exact_matches':2,'completed':2,'truncated':1,

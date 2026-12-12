@@ -39,3 +39,7 @@ These labels are runtime policy metadata, not an operating-system sandbox. A
 mislabelled callback can still use whatever permissions the Python process has.
 The current runner also executes callbacks in-process. Bounded subprocess workers
 should enforce filesystem and time limits independently of these declarations.
+
+Timed child-process execution is now available for POSIX tools. See
+[BOUNDED_WORKERS.md](BOUNDED_WORKERS.md). Capability labels and timeouts remain
+separate controls.

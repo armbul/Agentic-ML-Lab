@@ -4,8 +4,9 @@
    persisted call budget, replay-safe tool contracts and real caption evaluation.
 2. Implemented: checkpoint artifact revalidation plus typed evaluator and critic
    schemas with cross-field metric checks and deny-before-call capability
-   manifests. Next: bounded subprocess workers.
-3. Bounded subprocess workers with timeouts, then concurrency for independent nodes.
+   manifests and timeout-bounded POSIX subprocess workers.
+3. Next: declared worker directories and resource limits, then concurrency for
+   independent nodes.
 4. Pluggable local model planner producing validated plans; reject unknown actions.
 5. Critic evaluation suite with corrupted outputs, injection attempts, misleading
    evidence and explicit goal-success/error metrics.
@@ -24,4 +25,8 @@ December 12 update. Added declared tool capabilities, explicit runtime grants an
 fingerprinting of both. Denied tools are rejected before callbacks run. All 15
 tests passed and the real workflow still completed in five calls. These labels
 are policy metadata, not an OS sandbox. Next add bounded subprocess workers.
+
+December 13 update. Added per-tool timeouts with forked workers, one-way result
+pipes, termination and charged failures. All 18 tests passed and the real workflow
+still completed in five calls. Memory and filesystem limits remain pending.
 

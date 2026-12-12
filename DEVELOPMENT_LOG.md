@@ -48,3 +48,18 @@ verification in five calls. All 15 tests passed, including denial-before-callbac
 and manifest-change fingerprint rejection. Labels do not sandbox Python code, so
 the next step is a bounded subprocess worker with independent time and file limits.
 
+## 2026-12-13: timeout-bounded workers
+
+Added optional positive per-tool timeouts. Timed callbacks execute in forked child
+processes, return JSON-compatible results through a one-way pipe, and are terminated
+and joined when their deadline expires. Timeout failures consume the reserved call
+and follow normal retry rules. Timeout declarations participate in the run
+fingerprint.
+
+Tests confirm successful work uses a different process, a 500 ms callback is cut
+off at a 30 ms limit, the failed call is charged once, and invalid timeouts are
+rejected. The full synthetic workflow completed in five calls with bounded tools.
+All 18 tests passed. This POSIX implementation does not yet cap memory, filesystem
+access, child processes or side effects. Next add declared working directories and
+resource ceilings.
+

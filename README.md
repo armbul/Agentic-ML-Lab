@@ -42,4 +42,6 @@ Evaluator and critic outputs now have exact schemas and cross-field checks, so a
 JSON-shaped but internally inconsistent result cannot silently drive repair.
 Read [tool capability manifests](CAPABILITIES.md) for the deny-before-call policy,
 durable fingerprint behaviour and security limits.
+Read [timeout-bounded workers](BOUNDED_WORKERS.md) for child-process execution,
+budget and retry behaviour, tests and the remaining isolation limits.
 
