@@ -5,8 +5,8 @@
 2. Implemented: checkpoint artifact revalidation plus typed evaluator and critic
    schemas with cross-field metric checks and deny-before-call capability
    manifests and timeout-bounded POSIX subprocess workers.
-3. Next: declared worker directories and resource limits, then concurrency for
-   independent nodes.
+3. Implemented: declared worker directories and bounded result payloads. Next:
+   operating-system memory/filesystem confinement, then independent-node concurrency.
 4. Pluggable local model planner producing validated plans; reject unknown actions.
 5. Critic evaluation suite with corrupted outputs, injection attempts, misleading
    evidence and explicit goal-success/error metrics.
@@ -29,4 +29,8 @@ are policy metadata, not an OS sandbox. Next add bounded subprocess workers.
 December 13 update. Added per-tool timeouts with forked workers, one-way result
 pipes, termination and charged failures. All 18 tests passed and the real workflow
 still completed in five calls. Memory and filesystem limits remain pending.
+
+December 14 update. Workers now enter validated absolute run directories and cap
+canonical JSON result bytes before pipe transfer. All 21 tests passed and the
+five-call example completed. Working directories are not filesystem sandboxes.
 

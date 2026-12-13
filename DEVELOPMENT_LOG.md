@@ -63,3 +63,17 @@ All 18 tests passed. This POSIX implementation does not yet cap memory, filesyst
 access, child processes or side effects. Next add declared working directories and
 resource ceilings.
 
+## 2026-12-14: worker directories and result ceilings
+
+Added validated absolute working-directory declarations and positive canonical
+JSON result limits to tool contracts. Timed children change directory before the
+callback and reject oversized results before pipe transfer. Both settings are
+part of the durable fingerprint, and the result limit also covers untimed tools.
+
+Tests confirm a relative artifact lands in the declared directory, invalid or
+missing directories fail before execution, and a 200-character result fails a
+40-byte limit. The full caption workflow still completed in five calls. All 21
+tests passed. This narrows accidents and pipe pressure but does not prevent tools
+from accessing other paths. Next add operating-system resource and filesystem
+confinement before parallel workers.
+

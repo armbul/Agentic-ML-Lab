@@ -34,3 +34,22 @@ This implementation requires POSIX `fork`, already consistent with the runtime's
 and it does not recursively supervise processes a tool might create. Terminating
 a worker during an external side effect cannot roll that effect back, so tools
 must remain replay-safe. Next add a declared working directory and resource limits.
+
+## Declared working directory and result ceiling
+
+Timed tools can now declare an existing absolute `working_directory`. The child
+changes into that directory before invoking the callback. The declaration is
+validated before the run and included in the durable fingerprint. The working
+caption example gives every tool its output directory, so relative files land
+beside that run rather than wherever the conductor happened to start.
+
+`max_result_bytes` limits the canonical JSON result before it crosses the worker
+pipe. It defaults to 1,000,000 bytes, must be a positive integer and also applies
+to untimed tools. Oversized results become ordinary failed attempts and consume
+the reserved call. Tests verify a worker creates a relative file in its declared
+directory and that a 200-character payload is rejected under a 40-byte ceiling.
+
+The full bounded workflow still completed in five calls and all 21 tests passed.
+Changing either setting invalidates an old run fingerprint. A working directory
+is organization, not filesystem containment: callbacks can still use absolute
+paths or `..`. Proper confinement and operating-system memory limits remain next.

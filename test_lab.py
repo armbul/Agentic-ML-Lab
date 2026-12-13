@@ -64,6 +64,30 @@ class AgenticTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'timeout'):
                 Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},timeout_seconds=timeout)})
 
+    def test_worker_uses_declared_directory(self):
+        import os
+        root=Path(self.tmp.name).resolve()
+        def scribble(*args):
+            Path('worker-note.txt').write_text('bounded\n');return {'cwd':os.getcwd()}
+        result=Runtime(self.db,[Step('a','x')],{
+            'x':Tool(scribble,timeout_seconds=2,working_directory=str(root))}).advance()
+        self.assertEqual(result['steps']['a']['result']['cwd'],str(root))
+        self.assertEqual((root/'worker-note.txt').read_text(),'bounded\n')
+
+    def test_result_byte_limit_blocks_large_pipe_payload(self):
+        result=Runtime(self.db,[Step('a','x',attempts=1)],{
+            'x':Tool(lambda *a:{'blob':'x'*200},timeout_seconds=2,max_result_bytes=40)}).advance()
+        self.assertEqual(result['status'],'failed')
+        self.assertIn('byte limit',result['steps']['a']['error'])
+
+    def test_worker_directory_and_result_limit_are_validated(self):
+        for directory in ('relative/path',str(self.db.parent/'missing')):
+            with self.assertRaisesRegex(ValueError,'working_directory'):
+                Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},working_directory=directory)})
+        for limit in (0,-1,True):
+            with self.assertRaisesRegex(ValueError,'max_result_bytes'):
+                Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},max_result_bytes=limit)})
+
     def test_evaluation_contract_rejects_bool_and_bad_totals(self):
         row = {'records':3,'exact_matches':2,'completed':2,'truncated':1,
                'repeated_unigrams':0,'repeated_bigrams':0,'model_calls':3}

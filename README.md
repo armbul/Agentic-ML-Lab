@@ -44,4 +44,5 @@ Read [tool capability manifests](CAPABILITIES.md) for the deny-before-call polic
 durable fingerprint behaviour and security limits.
 Read [timeout-bounded workers](BOUNDED_WORKERS.md) for child-process execution,
 budget and retry behaviour, tests and the remaining isolation limits.
+Workers now also use declared run directories and bounded JSON result payloads.
 
