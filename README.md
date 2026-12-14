@@ -45,4 +45,6 @@ durable fingerprint behaviour and security limits.
 Read [timeout-bounded workers](BOUNDED_WORKERS.md) for child-process execution,
 budget and retry behaviour, tests and the remaining isolation limits.
 Workers now also use declared run directories and bounded JSON result payloads.
+Timed workers can additionally apply a positive per-file write ceiling. The limit,
+tests, working example and remaining filesystem risks are in the same guide.
 

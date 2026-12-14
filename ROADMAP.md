@@ -5,8 +5,9 @@
 2. Implemented: checkpoint artifact revalidation plus typed evaluator and critic
    schemas with cross-field metric checks and deny-before-call capability
    manifests and timeout-bounded POSIX subprocess workers.
-3. Implemented: declared worker directories and bounded result payloads. Next:
-   operating-system memory/filesystem confinement, then independent-node concurrency.
+3. Implemented: declared worker directories, bounded result payloads and a POSIX
+   per-file write ceiling. Next: memory/open-file limits and stronger filesystem
+   confinement, then independent-node concurrency.
 4. Pluggable local model planner producing validated plans; reject unknown actions.
 5. Critic evaluation suite with corrupted outputs, injection attempts, misleading
    evidence and explicit goal-success/error metrics.
@@ -33,4 +34,10 @@ still completed in five calls. Memory and filesystem limits remain pending.
 December 14 update. Workers now enter validated absolute run directories and cap
 canonical JSON result bytes before pipe transfer. All 21 tests passed and the
 five-call example completed. Working directories are not filesystem sandboxes.
+
+December 15 update. Timed workers can now declare a positive `RLIMIT_FSIZE`
+ceiling. Tests confirmed 512 bytes succeeds under a 1,024-byte limit and a
+4,096-byte write fails with one charged call. All 24 tests passed and the full
+five-call workflow completed under 5,000,000-byte per-file limits. This is not a
+directory quota or filesystem sandbox.
 

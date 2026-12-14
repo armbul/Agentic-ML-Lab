@@ -77,3 +77,18 @@ tests passed. This narrows accidents and pipe pressure but does not prevent tool
 from accessing other paths. Next add operating-system resource and filesystem
 confinement before parallel workers.
 
+## 2026-12-15: worker file-size ceilings
+
+Added an optional positive `file_size_limit_bytes` contract for timed tools. The
+child applies POSIX `RLIMIT_FSIZE` before the callback. A Python file-write error
+or `SIGXFSZ` exit is recorded as a normal failed attempt, with the call already
+charged. The limit is fingerprinted, so changing it requires a new run database.
+
+A 512-byte synthetic artifact succeeded under a 1,024-byte ceiling. A requested
+4,096-byte artifact failed under the same ceiling and consumed one call. The real
+caption workflow completed its five calls with a 5,000,000-byte limit on every
+tool, repairing both decoders from 0/3 to 3/3 completed and exact test captions.
+All 24 tests passed. The limit applies per file, not per directory, and does not
+confine reads, paths, memory, networks or child processes. Next add memory and
+open-file limits before bounded independent-node concurrency.
+

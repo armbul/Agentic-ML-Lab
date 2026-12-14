@@ -30,8 +30,8 @@ The full synthetic workflow still completed in five calls. All 18 tests passed.
 ## Limits
 
 This implementation requires POSIX `fork`, already consistent with the runtime's
-`fcntl` lock. It does not cap memory, CPU percentage, pipe payload size or files,
-and it does not recursively supervise processes a tool might create. Terminating
+`fcntl` lock. It does not cap memory, CPU percentage or child processes. The file
+ceiling described below is per file, not total output. Terminating
 a worker during an external side effect cannot roll that effect back, so tools
 must remain replay-safe. Next add a declared working directory and resource limits.
 
@@ -53,3 +53,24 @@ The full bounded workflow still completed in five calls and all 21 tests passed.
 Changing either setting invalidates an old run fingerprint. A working directory
 is organization, not filesystem containment: callbacks can still use absolute
 paths or `..`. Proper confinement and operating-system memory limits remain next.
+
+## Per-file write ceiling
+
+`file_size_limit_bytes` applies the POSIX `RLIMIT_FSIZE` ceiling inside a timed
+worker before its callback begins. The value must be a positive integer and a
+timeout is required so the callback runs in the child. An oversized regular-file
+write raises a worker error or ends the child with `SIGXFSZ`. Either path becomes
+a failed attempt, consumes its reserved call and blocks dependents under the
+existing DAG rules. The declaration is included in the durable fingerprint.
+
+The working caption workflow gives every tool a 5,000,000-byte per-file ceiling.
+It still completed train, short evaluation, critique, repair and final verification
+in five calls. The repaired evaluation completed and exactly matched all three
+synthetic test captions for greedy and beam decoding. All 24 tests passed.
+
+Tests also give a worker a 1,024-byte ceiling. A 512-byte file succeeds, while a
+4,096-byte write fails and charges one call. This is an individual regular-file
+limit, not a directory quota. A callback can still create many small files, read
+other paths, use sockets, allocate memory or spawn processes. The declared working
+directory is still not a filesystem sandbox. Next add memory and open-file limits,
+then evaluate bounded independent-node workers.

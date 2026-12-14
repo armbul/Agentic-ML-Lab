@@ -88,6 +88,35 @@ class AgenticTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'max_result_bytes'):
                 Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},max_result_bytes=limit)})
 
+    def test_worker_file_size_limit_blocks_oversized_artifact(self):
+        root=Path(self.tmp.name).resolve()
+        def scribble(*args):
+            Path('too-big.bin').write_bytes(b'x'*4096);return {'written':4096}
+        result=Runtime(self.db,[Step('a','x',attempts=1)],{
+            'x':Tool(scribble,timeout_seconds=2,working_directory=str(root),
+                     file_size_limit_bytes=1024)}).advance()
+        self.assertEqual(result['status'],'failed')
+        self.assertEqual(result['used_calls'],1)
+        self.assertRegex(result['steps']['a']['error'],'file size|File too large')
+
+    def test_worker_file_size_limit_allows_small_artifact(self):
+        root=Path(self.tmp.name).resolve()
+        def scribble(*args):
+            Path('small.bin').write_bytes(b'x'*512);return {'written':512}
+        result=Runtime(self.db,[Step('a','x')],{
+            'x':Tool(scribble,timeout_seconds=2,working_directory=str(root),
+                     file_size_limit_bytes=1024)}).advance()
+        self.assertEqual(result['steps']['a']['result'],{'written':512})
+        self.assertEqual((root/'small.bin').stat().st_size,512)
+
+    def test_worker_file_size_limit_requires_positive_int_and_timeout(self):
+        for limit in (0,-1,True):
+            with self.assertRaisesRegex(ValueError,'file_size_limit_bytes'):
+                Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},timeout_seconds=1,
+                                                         file_size_limit_bytes=limit)})
+        with self.assertRaisesRegex(ValueError,'requires a bounded worker'):
+            Runtime(self.db,[Step('a','x')],{'x':Tool(lambda *a:{},file_size_limit_bytes=10)})
+
     def test_evaluation_contract_rejects_bool_and_bad_totals(self):
         row = {'records':3,'exact_matches':2,'completed':2,'truncated':1,
                'repeated_unigrams':0,'repeated_bigrams':0,'model_calls':3}

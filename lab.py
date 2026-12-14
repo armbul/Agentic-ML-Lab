@@ -7,6 +7,8 @@ import json
 import multiprocessing
 import os
 from pathlib import Path
+import resource
+import signal
 import sqlite3
 
 
@@ -47,9 +49,13 @@ def critic_contract(value):
     if type(value['reason']) is not str or not value['reason'].strip():
         raise ValueError('Critic reason must be nonempty text')
 
-def _worker_mouth(pipe, callback, args, inputs, key, working_directory, max_result_bytes):
+def _worker_mouth(pipe, callback, args, inputs, key, working_directory,
+                  max_result_bytes, file_size_limit_bytes):
     try:
         if working_directory is not None: os.chdir(working_directory)
+        if file_size_limit_bytes is not None:
+            resource.setrlimit(resource.RLIMIT_FSIZE,
+                               (file_size_limit_bytes, file_size_limit_bytes))
         value=callback(args,inputs,key);frozen=canonical(value)
         if len(frozen.encode())>max_result_bytes:raise ValueError('Tool result exceeds byte limit')
         pipe.send(('ok',value))
@@ -57,16 +63,19 @@ def _worker_mouth(pipe, callback, args, inputs, key, working_directory, max_resu
         pipe.send(('error',type(error).__name__+': '+str(error)))
     finally: pipe.close()
 
-def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,max_result_bytes):
+def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
+                 max_result_bytes,file_size_limit_bytes):
     context=multiprocessing.get_context('fork')
     parent,child=context.Pipe(duplex=False)
-    process=context.Process(target=_worker_mouth,args=(child,callback,args,inputs,key,working_directory,max_result_bytes),daemon=True)
+    process=context.Process(target=_worker_mouth,args=(child,callback,args,inputs,key,working_directory,max_result_bytes,file_size_limit_bytes),daemon=True)
     process.start();child.close();process.join(timeout_seconds)
     if process.is_alive():
         process.terminate();process.join();parent.close()
         raise TimeoutError(f'Tool exceeded {timeout_seconds} seconds')
     if not parent.poll():
-        code=process.exitcode;parent.close();raise RuntimeError(f'Worker exited without a result: {code}')
+        code=process.exitcode;parent.close()
+        if code == -signal.SIGXFSZ: raise RuntimeError('Worker exceeded file size limit')
+        raise RuntimeError(f'Worker exited without a result: {code}')
     kind,payload=parent.recv();parent.close()
     if kind=='error':raise RuntimeError('Worker '+payload)
     return payload
@@ -90,6 +99,7 @@ class Tool:
     timeout_seconds: float|None=None
     working_directory: str|None=None
     max_result_bytes: int=1_000_000
+    file_size_limit_bytes: int|None=None
 
 class Runtime:
     def __init__(self, path, steps, toolbox, *, budget=8, allowed_capabilities=()):
@@ -119,6 +129,11 @@ class Runtime:
                 raise ValueError('Tool working_directory must be an existing absolute directory')
             limit=self.tools[s.tool].max_result_bytes
             if type(limit) is not int or limit<1:raise ValueError('Tool max_result_bytes must be a positive integer')
+            file_limit=self.tools[s.tool].file_size_limit_bytes
+            if file_limit is not None and (type(file_limit) is not int or file_limit<1):
+                raise ValueError('Tool file_size_limit_bytes must be a positive integer')
+            if file_limit is not None and timeout is None:
+                raise ValueError('Tool file_size_limit_bytes requires a bounded worker timeout')
             if type(s.attempts) is not int or s.attempts<1: raise ValueError('Invalid retry limit')
             if len(set(s.dependencies))!=len(s.dependencies) or any(d not in names for d in s.dependencies): raise ValueError('Bad dependencies')
             if s.when and (len(s.when)!=2 or s.when[0] not in s.dependencies): raise ValueError('Guard must reference a dependency')
@@ -134,7 +149,8 @@ class Runtime:
                                           'capabilities':list(self.tools[s.tool].capabilities),
                                           'timeout_seconds':self.tools[s.tool].timeout_seconds,
                                           'working_directory':self.tools[s.tool].working_directory,
-                                          'max_result_bytes':self.tools[s.tool].max_result_bytes} for s in self.steps}})
+                                          'max_result_bytes':self.tools[s.tool].max_result_bytes,
+                                          'file_size_limit_bytes':self.tools[s.tool].file_size_limit_bytes} for s in self.steps}})
         self.path.parent.mkdir(parents=True,exist_ok=True)
 
     def _event(self, db, step, kind, payload=None):
@@ -195,7 +211,8 @@ class Runtime:
                         tool=self.tools[s.tool]
                         call_args=(copy.deepcopy(s.args or {}),inputs,key)
                         result=(bounded_call(tool.call,*call_args,tool.timeout_seconds,
-                                             tool.working_directory,tool.max_result_bytes)
+                                             tool.working_directory,tool.max_result_bytes,
+                                             tool.file_size_limit_bytes)
                                 if tool.timeout_seconds is not None else tool.call(*call_args))
                         frozen=canonical(result)
                         if len(frozen.encode())>tool.max_result_bytes:raise ValueError('Tool result exceeds byte limit')
@@ -266,11 +283,15 @@ def run(manifest, output, *, slice_calls=None):
 
     here=str(root)
     registry={'train':Tool(train, validate=checkpoint_contract, timeout_seconds=15,working_directory=here,
+                          file_size_limit_bytes=5_000_000,
                           capabilities=('model:compute','artifact:write')),
               'evaluate':Tool(evaluate, validate=evaluation_contract,
-                              capabilities=('model:compute','artifact:read'),timeout_seconds=10,working_directory=here),
-              'critic':Tool(critic, validate=critic_contract, capabilities=('analysis:compute',),timeout_seconds=2,working_directory=here),
-              'final':Tool(final, capabilities=('analysis:compute',),timeout_seconds=2,working_directory=here)}
+                              capabilities=('model:compute','artifact:read'),timeout_seconds=10,working_directory=here,
+                              file_size_limit_bytes=5_000_000),
+              'critic':Tool(critic, validate=critic_contract, capabilities=('analysis:compute',),timeout_seconds=2,working_directory=here,
+                            file_size_limit_bytes=5_000_000),
+              'final':Tool(final, capabilities=('analysis:compute',),timeout_seconds=2,working_directory=here,
+                           file_size_limit_bytes=5_000_000)}
     grants=('model:compute','artifact:write','artifact:read','analysis:compute')
     result=Runtime(root/'run.sqlite',steps,registry,budget=8,
                    allowed_capabilities=grants).advance(max_calls=slice_calls)
