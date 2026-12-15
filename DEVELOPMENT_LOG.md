@@ -92,3 +92,7 @@ All 24 tests passed. The limit applies per file, not per directory, and does not
 confine reads, paths, memory, networks or child processes. Next add memory and
 open-file limits before bounded independent-node concurrency.
 
+## 2026-12-16: Reading worker results before joining
+
+The conductor previously waited for the child to exit before reading the result pipe. A large valid reply could fill the pipe, block the worker and trigger a timeout. The conductor now reads the reply before joining, using the configured deadline for readiness and exit waits. The callback remains trusted local code. The JSON size ceiling still applies, and failed workers are cleaned up. Run the README workflow or `python -m unittest test_lab.AgenticTests.test_worker_drains_result_larger_than_pipe_buffer` after installing the caption dependency. The regression example transferred 250,000 text bytes in one charged call. All 25 tests passed. Next add open-file ceilings.
+

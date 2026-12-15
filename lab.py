@@ -10,6 +10,7 @@ from pathlib import Path
 import resource
 import signal
 import sqlite3
+from time import monotonic
 
 
 def canonical(thing): return json.dumps(thing,sort_keys=True,separators=(',',':'),allow_nan=False)
@@ -68,15 +69,31 @@ def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
     context=multiprocessing.get_context('fork')
     parent,child=context.Pipe(duplex=False)
     process=context.Process(target=_worker_mouth,args=(child,callback,args,inputs,key,working_directory,max_result_bytes,file_size_limit_bytes),daemon=True)
-    process.start();child.close();process.join(timeout_seconds)
-    if process.is_alive():
-        process.terminate();process.join();parent.close()
-        raise TimeoutError(f'Tool exceeded {timeout_seconds} seconds')
-    if not parent.poll():
-        code=process.exitcode;parent.close()
-        if code == -signal.SIGXFSZ: raise RuntimeError('Worker exceeded file size limit')
-        raise RuntimeError(f'Worker exited without a result: {code}')
-    kind,payload=parent.recv();parent.close()
+    process.start()
+    child.close()
+    deadline = monotonic() + timeout_seconds
+    try:
+        if not parent.poll(timeout_seconds):
+            raise TimeoutError(f'Tool exceeded {timeout_seconds} seconds')
+        # Drain before joining. A full pipe will happily outwait both processes.
+        try:
+            reply = parent.recv()
+        except EOFError:
+            reply = None
+        process.join(max(0, deadline - monotonic()))
+        if process.is_alive():
+            raise TimeoutError(f'Tool exceeded {timeout_seconds} seconds')
+        if reply is None:
+            if process.exitcode == -signal.SIGXFSZ:
+                raise RuntimeError('Worker exceeded file size limit')
+            raise RuntimeError(f'Worker exited without a result: {process.exitcode}')
+        kind, payload = reply
+    finally:
+        parent.close()
+        if process.is_alive():
+            process.kill()
+            process.join()
+        process.close()
     if kind=='error':raise RuntimeError('Worker '+payload)
     return payload
 

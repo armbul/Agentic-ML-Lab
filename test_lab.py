@@ -7,6 +7,14 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_worker_drains_result_larger_than_pipe_buffer(self):
+        blob = 'x' * 250_000
+        result = Runtime(self.db, [Step('a','x',attempts=1)], {
+            'x':Tool(lambda *args: {'blob':blob},timeout_seconds=2),
+        }).advance()
+        self.assertEqual(result['steps']['a']['result'], {'blob':blob})
+        self.assertEqual(result['used_calls'], 1)
+
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.db=Path(self.tmp.name)/'run.sqlite'
     def test_invalid_tool_output_retries_before_dependents(self):

@@ -48,3 +48,5 @@ Workers now also use declared run directories and bounded JSON result payloads.
 Timed workers can additionally apply a positive per-file write ceiling. The limit,
 tests, working example and remaining filesystem risks are in the same guide.
 
+See [reading worker results before joining](BOUNDED_WORKERS.md) for the latest behaviour and reproduction steps.
+

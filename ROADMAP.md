@@ -41,3 +41,5 @@ ceiling. Tests confirmed 512 bytes succeeds under a 1,024-byte limit and a
 five-call workflow completed under 5,000,000-byte per-file limits. This is not a
 directory quota or filesystem sandbox.
 
+December 16 update. Reading worker results before joining. See [the feature guide](BOUNDED_WORKERS.md) for verification and next steps.
+
