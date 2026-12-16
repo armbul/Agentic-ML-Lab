@@ -51,12 +51,16 @@ def critic_contract(value):
         raise ValueError('Critic reason must be nonempty text')
 
 def _worker_mouth(pipe, callback, args, inputs, key, working_directory,
-                  max_result_bytes, file_size_limit_bytes):
+                  max_result_bytes, file_size_limit_bytes, open_file_limit):
     try:
         if working_directory is not None: os.chdir(working_directory)
         if file_size_limit_bytes is not None:
             resource.setrlimit(resource.RLIMIT_FSIZE,
                                (file_size_limit_bytes, file_size_limit_bytes))
+        if open_file_limit is not None:
+            _, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+            ceiling = open_file_limit if hard == resource.RLIM_INFINITY else min(hard, open_file_limit)
+            resource.setrlimit(resource.RLIMIT_NOFILE, (ceiling, ceiling))
         value=callback(args,inputs,key);frozen=canonical(value)
         if len(frozen.encode())>max_result_bytes:raise ValueError('Tool result exceeds byte limit')
         pipe.send(('ok',value))
@@ -65,10 +69,10 @@ def _worker_mouth(pipe, callback, args, inputs, key, working_directory,
     finally: pipe.close()
 
 def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
-                 max_result_bytes,file_size_limit_bytes):
+                 max_result_bytes,file_size_limit_bytes,open_file_limit=None):
     context=multiprocessing.get_context('fork')
     parent,child=context.Pipe(duplex=False)
-    process=context.Process(target=_worker_mouth,args=(child,callback,args,inputs,key,working_directory,max_result_bytes,file_size_limit_bytes),daemon=True)
+    process=context.Process(target=_worker_mouth,args=(child,callback,args,inputs,key,working_directory,max_result_bytes,file_size_limit_bytes,open_file_limit),daemon=True)
     process.start()
     child.close()
     deadline = monotonic() + timeout_seconds
@@ -117,6 +121,7 @@ class Tool:
     working_directory: str|None=None
     max_result_bytes: int=1_000_000
     file_size_limit_bytes: int|None=None
+    open_file_limit: int|None=None
 
 class Runtime:
     def __init__(self, path, steps, toolbox, *, budget=8, allowed_capabilities=()):
@@ -151,6 +156,10 @@ class Runtime:
                 raise ValueError('Tool file_size_limit_bytes must be a positive integer')
             if file_limit is not None and timeout is None:
                 raise ValueError('Tool file_size_limit_bytes requires a bounded worker timeout')
+            descriptor_limit=self.tools[s.tool].open_file_limit
+            if descriptor_limit is not None and (
+                    type(descriptor_limit) is not int or descriptor_limit < 1 or timeout is None):
+                raise ValueError('Tool open_file_limit requires a positive integer and a worker timeout')
             if type(s.attempts) is not int or s.attempts<1: raise ValueError('Invalid retry limit')
             if len(set(s.dependencies))!=len(s.dependencies) or any(d not in names for d in s.dependencies): raise ValueError('Bad dependencies')
             if s.when and (len(s.when)!=2 or s.when[0] not in s.dependencies): raise ValueError('Guard must reference a dependency')
@@ -167,7 +176,10 @@ class Runtime:
                                           'timeout_seconds':self.tools[s.tool].timeout_seconds,
                                           'working_directory':self.tools[s.tool].working_directory,
                                           'max_result_bytes':self.tools[s.tool].max_result_bytes,
-                                          'file_size_limit_bytes':self.tools[s.tool].file_size_limit_bytes} for s in self.steps}})
+                                          'file_size_limit_bytes':self.tools[s.tool].file_size_limit_bytes,
+                                          **({'open_file_limit':self.tools[s.tool].open_file_limit}
+                                             if self.tools[s.tool].open_file_limit is not None else {})}
+                                          for s in self.steps}})
         self.path.parent.mkdir(parents=True,exist_ok=True)
 
     def _event(self, db, step, kind, payload=None):
@@ -229,7 +241,7 @@ class Runtime:
                         call_args=(copy.deepcopy(s.args or {}),inputs,key)
                         result=(bounded_call(tool.call,*call_args,tool.timeout_seconds,
                                              tool.working_directory,tool.max_result_bytes,
-                                             tool.file_size_limit_bytes)
+                                             tool.file_size_limit_bytes,tool.open_file_limit)
                                 if tool.timeout_seconds is not None else tool.call(*call_args))
                         frozen=canonical(result)
                         if len(frozen.encode())>tool.max_result_bytes:raise ValueError('Tool result exceeds byte limit')

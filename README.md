@@ -50,3 +50,5 @@ tests, working example and remaining filesystem risks are in the same guide.
 
 See [reading worker results before joining](BOUNDED_WORKERS.md) for the latest behaviour and reproduction steps.
 
+See [bound worker file descriptors](BOUNDED_WORKERS.md) for the behaviour and reproduction steps.
+

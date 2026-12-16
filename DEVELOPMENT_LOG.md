@@ -96,3 +96,7 @@ open-file limits before bounded independent-node concurrency.
 
 The conductor previously waited for the child to exit before reading the result pipe. A large valid reply could fill the pipe, block the worker and trigger a timeout. The conductor now reads the reply before joining, using the configured deadline for readiness and exit waits. The callback remains trusted local code. The JSON size ceiling still applies, and failed workers are cleaned up. Run the README workflow or `python -m unittest test_lab.AgenticTests.test_worker_drains_result_larger_than_pipe_buffer` after installing the caption dependency. The regression example transferred 250,000 text bytes in one charged call. All 25 tests passed. Next add open-file ceilings.
 
+## 2026-12-17 Bound worker file descriptors
+
+Set `Tool(callback, timeout_seconds=2, open_file_limit=64)` to apply POSIX `RLIMIT_NOFILE` in the worker before invoking the callback. The child caps the requested limit at the inherited hard limit. The setting changes the run fingerprint only when supplied. The limit applies to descriptor allocation, and inherited descriptors remain open. Run `python -m unittest test_lab.AgenticTests.test_worker_open_file_ceiling_is_enforced_in_child_only` after installing the caption dependency. The synthetic `/dev/null` example reached `EMFILE` under a ceiling of 64, and the parent retained its original limits. All 26 tests passed. Next evaluate worker memory limits with the caption dependency loaded.
+

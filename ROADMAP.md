@@ -43,3 +43,5 @@ directory quota or filesystem sandbox.
 
 December 16 update. Reading worker results before joining. See [the feature guide](BOUNDED_WORKERS.md) for verification and next steps.
 
+December 17 update. Bound worker file descriptors. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
+

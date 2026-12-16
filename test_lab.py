@@ -7,6 +7,32 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_worker_open_file_ceiling_is_enforced_in_child_only(self):
+        import errno
+        import os
+        import resource
+        before = resource.getrlimit(resource.RLIMIT_NOFILE)
+        def open_until_full(*args):
+            handles = []
+            try:
+                for _ in range(65):
+                    handles.append(os.open(os.devnull, os.O_RDONLY))
+            except OSError as error:
+                return {'errno':error.errno}
+            finally:
+                for handle in handles:
+                    os.close(handle)
+        result = Runtime(self.db, [Step('a','x')], {
+            'x':Tool(open_until_full,timeout_seconds=2,open_file_limit=64),
+        }).advance()
+        self.assertEqual(result['steps']['a']['result'], {'errno':errno.EMFILE})
+        self.assertEqual(resource.getrlimit(resource.RLIMIT_NOFILE), before)
+        for limit, timeout in [(True, 2), (0, 2), (64, None)]:
+            with self.assertRaisesRegex(ValueError, 'open_file_limit'):
+                Runtime(self.db, [Step('a','x')], {
+                    'x':Tool(open_until_full,timeout_seconds=timeout,open_file_limit=limit),
+                })
+
     def test_worker_drains_result_larger_than_pipe_buffer(self):
         blob = 'x' * 250_000
         result = Runtime(self.db, [Step('a','x',attempts=1)], {
