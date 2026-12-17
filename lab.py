@@ -4,6 +4,7 @@ import copy
 import fcntl
 import hashlib
 import json
+import math
 import multiprocessing
 import os
 from pathlib import Path
@@ -144,8 +145,10 @@ class Runtime:
             denied=set(caps)-self.allowed_capabilities
             if denied: raise PermissionError(f'Tool {s.tool} requires denied capabilities: {sorted(denied)}')
             timeout=self.tools[s.tool].timeout_seconds
-            if timeout is not None and (type(timeout) not in (int,float) or isinstance(timeout,bool) or timeout<=0):
-                raise ValueError('Tool timeout must be a positive number')
+            # POSIX poll accepts a signed integer count of milliseconds.
+            if timeout is not None and (type(timeout) not in (int,float)
+                    or not 0 < timeout <= 2_147_483.647 or not math.isfinite(timeout)):
+                raise ValueError('Tool timeout must be positive and fit the poll timer')
             workdir=self.tools[s.tool].working_directory
             if workdir is not None and (type(workdir) is not str or not Path(workdir).is_absolute() or not Path(workdir).is_dir()):
                 raise ValueError('Tool working_directory must be an existing absolute directory')

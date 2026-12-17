@@ -52,3 +52,5 @@ See [reading worker results before joining](BOUNDED_WORKERS.md) for the latest b
 
 See [bound worker file descriptors](BOUNDED_WORKERS.md) for the behaviour and reproduction steps.
 
+See [validate deadlines before launching workers](BOUNDED_WORKERS.md) for reproduction steps.
+

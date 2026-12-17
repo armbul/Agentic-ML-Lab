@@ -7,6 +7,14 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_invalid_poll_deadlines_never_start_a_run(self):
+        for deadline in (float('nan'), float('inf'), 10**400, 2_147_484):
+            with self.subTest(deadline=deadline), self.assertRaisesRegex(ValueError, 'poll timer'):
+                Runtime(self.db, [Step('a','x')], {
+                    'x':Tool(lambda *args: None, timeout_seconds=deadline),
+                })
+        self.assertFalse(self.db.exists())
+
     def test_worker_open_file_ceiling_is_enforced_in_child_only(self):
         import errno
         import os
