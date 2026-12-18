@@ -7,6 +7,24 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    @unittest.skipUnless(__import__('sys').platform == 'linux', 'Linux virtual memory limit')
+    def test_address_space_ceiling_rejects_large_mapping_in_worker(self):
+        import errno
+        import mmap
+        import resource
+        before = resource.getrlimit(resource.RLIMIT_AS)
+        ceiling = 64 * 1024**2
+        def allocate(*args):
+            with mmap.mmap(-1, 2 * ceiling):
+                return {'unexpected': True}
+        result = Runtime(self.db, [Step('a','x',attempts=1)], {
+            'x':Tool(allocate, timeout_seconds=2, address_space_limit_bytes=ceiling),
+        }).advance()
+        self.assertEqual(result['used_calls'], 1)
+        self.assertEqual(result['steps']['a']['status'], 'failed')
+        self.assertIn(f'Errno {errno.ENOMEM}', result['steps']['a']['error'])
+        self.assertEqual(resource.getrlimit(resource.RLIMIT_AS), before)
+
     def test_invalid_poll_deadlines_never_start_a_run(self):
         for deadline in (float('nan'), float('inf'), 10**400, 2_147_484):
             with self.subTest(deadline=deadline), self.assertRaisesRegex(ValueError, 'poll timer'):

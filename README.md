@@ -54,3 +54,5 @@ See [bound worker file descriptors](BOUNDED_WORKERS.md) for the behaviour and re
 
 See [validate deadlines before launching workers](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [cap worker virtual address space](BOUNDED_WORKERS.md) for reproduction steps.
+

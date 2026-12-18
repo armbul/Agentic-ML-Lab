@@ -86,3 +86,7 @@ Set `Tool(callback, timeout_seconds=2, open_file_limit=64)` to apply POSIX `RLIM
 ## Validate deadlines before launching workers
 
 The parent passes the timeout to POSIX polling. Nonfinite values and deadlines above 2,147,483.647 seconds now fail during tool registration, before the run database or worker is created. A two-second timeout remains a normal input. Run `python -m unittest test_lab.AgenticTests.test_invalid_poll_deadlines_never_start_a_run` with the caption dependency installed. The regression rejected NaN, infinity and two oversized numbers without creating the database. All 27 tests passed. Next evaluate worker memory limits with the caption dependency loaded.
+
+## Cap worker virtual address space
+
+A timed tool can opt in with `address_space_limit_bytes=67108864`. The child applies POSIX `RLIMIT_AS` before invoking the callback and respects stricter inherited limits. Explicit limits enter the run fingerprint. Linux tests alongside the caption dependency confirmed a 128 MiB memory mapping failed with `ENOMEM` under the 64 MiB ceiling, consumed one call and left the parent limit intact. Run `python -m unittest test_lab.AgenticTests.test_address_space_ceiling_rejects_large_mapping_in_worker`. All 28 tests passed. Virtual address space includes inherited mappings and differs from resident memory. Next measure a practical ceiling for a complete caption evaluation.
