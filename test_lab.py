@@ -7,6 +7,17 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_workflow_memory_limit_is_applied_to_training(self):
+        import os
+        with tempfile.TemporaryDirectory() as folder:
+            result = run(os.environ['CAPTION_DATASET_MANIFEST'], folder,
+                         address_space_limit_bytes=4 * 1024**3)
+            self.assertEqual(result['status'], 'completed')
+            self.assertEqual(result['used_calls'], 5)
+            with self.assertRaisesRegex(ValueError, 'fingerprint|mismatch|different|changed'):
+                run(os.environ['CAPTION_DATASET_MANIFEST'], folder,
+                    address_space_limit_bytes=3 * 1024**3)
+
     @unittest.skipUnless(__import__('sys').platform == 'linux', 'Linux virtual memory limit')
     def test_address_space_ceiling_rejects_large_mapping_in_worker(self):
         import errno

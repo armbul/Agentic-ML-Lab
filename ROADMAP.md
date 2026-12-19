@@ -49,3 +49,5 @@ December 18 update. Validate deadlines before launching workers. See [the featur
 
 December 19 update. Cap worker virtual address space. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
 
+December 20 update. Apply a memory ceiling to the caption workflow. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
+

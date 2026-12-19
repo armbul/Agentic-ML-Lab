@@ -56,3 +56,5 @@ See [validate deadlines before launching workers](BOUNDED_WORKERS.md) for reprod
 
 See [cap worker virtual address space](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [apply a memory ceiling to the caption workflow](BOUNDED_WORKERS.md) for reproduction steps.
+

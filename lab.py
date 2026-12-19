@@ -1,5 +1,5 @@
 """Durable DAG runner. The variable names had coffee; the state machine did not."""
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 import copy
 import fcntl
 import hashlib
@@ -290,7 +290,7 @@ from captioning.model import CaptionRNN
 from captioning.evaluation import evaluate_checkpoint
 
 
-def run(manifest, output, *, slice_calls=None):
+def run(manifest, output, *, slice_calls=None, address_space_limit_bytes=None):
     root=Path(output).resolve();root.mkdir(parents=True,exist_ok=True)
     manifest=Path(manifest).resolve(); dataset=load_dataset(manifest)
     def train(args, inputs, key):
@@ -339,6 +339,9 @@ def run(manifest, output, *, slice_calls=None):
               'final':Tool(final, capabilities=('analysis:compute',),timeout_seconds=2,working_directory=here,
                            file_size_limit_bytes=5_000_000)}
     grants=('model:compute','artifact:write','artifact:read','analysis:compute')
+    if address_space_limit_bytes is not None:
+        registry = {name: replace(tool, address_space_limit_bytes=address_space_limit_bytes)
+                    for name, tool in registry.items()}
     result=Runtime(root/'run.sqlite',steps,registry,budget=8,
                    allowed_capabilities=grants).advance(max_calls=slice_calls)
     (root/'status.json').write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')
@@ -347,6 +350,8 @@ def run(manifest, output, *, slice_calls=None):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--manifest',required=True);p.add_argument('--output',required=True);p.add_argument('--slice-calls',type=int)
-    a=p.parse_args();print(json.dumps(run(a.manifest,a.output,slice_calls=a.slice_calls),indent=2,allow_nan=False))
+    p.add_argument('--address-space-limit-bytes',type=int)
+    a=p.parse_args();print(json.dumps(run(a.manifest,a.output,slice_calls=a.slice_calls,
+        address_space_limit_bytes=a.address_space_limit_bytes),indent=2,allow_nan=False))
 if __name__=='__main__':main()
 

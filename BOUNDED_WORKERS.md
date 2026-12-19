@@ -90,3 +90,7 @@ The parent passes the timeout to POSIX polling. Nonfinite values and deadlines a
 ## Cap worker virtual address space
 
 A timed tool can opt in with `address_space_limit_bytes=67108864`. The child applies POSIX `RLIMIT_AS` before invoking the callback and respects stricter inherited limits. Explicit limits enter the run fingerprint. Linux tests alongside the caption dependency confirmed a 128 MiB memory mapping failed with `ENOMEM` under the 64 MiB ceiling, consumed one call and left the parent limit intact. Run `python -m unittest test_lab.AgenticTests.test_address_space_ceiling_rejects_large_mapping_in_worker`. All 28 tests passed. Virtual address space includes inherited mappings and differs from resident memory. Next measure a practical ceiling for a complete caption evaluation.
+
+## Apply a memory ceiling to the caption workflow
+
+With the caption dependency installed, pass `--address-space-limit-bytes 4294967296` to the documented CLI example and choose a fresh output directory. The option applies the same virtual address-space ceiling to every timed tool in the plan. The full synthetic workflow completed in five calls with that ceiling, and reopening its run with a different ceiling was rejected. All 29 tests passed. Four GiB was a tested setting on this host and is an address-space ceiling, so it gives no estimate of resident memory or a portable minimum. Next record inherited mappings and measure practical limits on another host.
