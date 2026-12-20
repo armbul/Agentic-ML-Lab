@@ -7,6 +7,20 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_child_file_limits_cannot_raise_inherited_soft_ceilings(self):
+        import resource
+        from unittest.mock import patch
+        inherited = {resource.RLIMIT_FSIZE: (8192, 16384), resource.RLIMIT_NOFILE: (32, 64)}
+        applied = {}
+        with patch.object(resource, 'getrlimit', side_effect=lambda kind: applied.get(kind, inherited[kind])), \
+             patch.object(resource, 'setrlimit', side_effect=lambda kind, limit: applied.update({kind:limit})):
+            result = Runtime(self.db, [Step('a','x')], {'x':Tool(
+                lambda *args: [resource.getrlimit(kind)[0] for kind in inherited],
+                timeout_seconds=2, file_size_limit_bytes=32768, open_file_limit=48,
+            )}).advance()
+        self.assertEqual(result['steps']['a']['result'], [8192, 32])
+        self.assertEqual(applied, {})
+
     def test_workflow_memory_limit_is_applied_to_training(self):
         import os
         with tempfile.TemporaryDirectory() as folder:

@@ -51,3 +51,5 @@ December 19 update. Cap worker virtual address space. See [the feature guide](BO
 
 December 20 update. Apply a memory ceiling to the caption workflow. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
 
+December 21 update. Keep inherited worker ceilings intact. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
+

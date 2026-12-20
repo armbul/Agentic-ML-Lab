@@ -112,3 +112,7 @@ A timed tool can opt in with `address_space_limit_bytes=67108864`. The child app
 
 With the caption dependency installed, pass `--address-space-limit-bytes 4294967296` to the documented CLI example and choose a fresh output directory. The option applies the same virtual address-space ceiling to every timed tool in the plan. The full synthetic workflow completed in five calls with that ceiling, and reopening its run with a different ceiling was rejected. All 29 tests passed. Four GiB was a tested setting on this host and is an address-space ceiling, so it gives no estimate of resident memory or a portable minimum. Next record inherited mappings and measure practical limits on another host.
 
+## 2026-12-21 Keep inherited worker ceilings intact
+
+A timed worker now picks the smallest finite ceiling from the requested value and the inherited soft and hard limits. It uses the same rule for descriptor count, file size and address space. The regression simulates inherited file and descriptor soft ceilings of 8,192 bytes and 32 descriptors. A forked worker requested 32,768 bytes and 48 descriptors and received the original stricter ceilings. Run `python -m unittest test_lab.AgenticTests.test_child_file_limits_cannot_raise_inherited_soft_ceilings`. All 30 tests passed. Requests now only tighten OS limits, and the actual budget depends on the parent process. Next record effective limits in workflow diagnostics.
+

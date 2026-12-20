@@ -51,22 +51,22 @@ def critic_contract(value):
     if type(value['reason']) is not str or not value['reason'].strip():
         raise ValueError('Critic reason must be nonempty text')
 
+def _lower_worker_limit(kind, requested):
+    soft, hard = resource.getrlimit(kind)
+    ceiling = min([requested] + [n for n in (soft, hard) if n != resource.RLIM_INFINITY])
+    resource.setrlimit(kind, (ceiling, ceiling))
+
+
 def _worker_mouth(pipe, callback, args, inputs, key, working_directory,
                   max_result_bytes, file_size_limit_bytes, open_file_limit, address_space_limit_bytes):
     try:
         if working_directory is not None: os.chdir(working_directory)
         if file_size_limit_bytes is not None:
-            resource.setrlimit(resource.RLIMIT_FSIZE,
-                               (file_size_limit_bytes, file_size_limit_bytes))
+            _lower_worker_limit(resource.RLIMIT_FSIZE, file_size_limit_bytes)
         if open_file_limit is not None:
-            _, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
-            ceiling = open_file_limit if hard == resource.RLIM_INFINITY else min(hard, open_file_limit)
-            resource.setrlimit(resource.RLIMIT_NOFILE, (ceiling, ceiling))
+            _lower_worker_limit(resource.RLIMIT_NOFILE, open_file_limit)
         if address_space_limit_bytes is not None:
-            soft, hard = resource.getrlimit(resource.RLIMIT_AS)
-            ceiling = min([address_space_limit_bytes] +
-                          [n for n in (soft, hard) if n != resource.RLIM_INFINITY])
-            resource.setrlimit(resource.RLIMIT_AS, (ceiling, ceiling))
+            _lower_worker_limit(resource.RLIMIT_AS, address_space_limit_bytes)
         value=callback(args,inputs,key);frozen=canonical(value)
         if len(frozen.encode())>max_result_bytes:raise ValueError('Tool result exceeds byte limit')
         pipe.send(('ok',value))

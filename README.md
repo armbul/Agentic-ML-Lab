@@ -58,3 +58,5 @@ See [cap worker virtual address space](BOUNDED_WORKERS.md) for reproduction step
 
 See [apply a memory ceiling to the caption workflow](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [keep inherited worker ceilings intact](BOUNDED_WORKERS.md) for reproduction steps.
+
