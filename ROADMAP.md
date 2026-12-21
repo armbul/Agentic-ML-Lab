@@ -53,3 +53,5 @@ December 20 update. Apply a memory ceiling to the caption workflow. See [the fea
 
 December 21 update. Keep inherited worker ceilings intact. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
 
+December 22 update. Return canonical JSON from timed workers. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
+

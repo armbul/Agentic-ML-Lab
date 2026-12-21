@@ -7,6 +7,15 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_worker_returns_json_even_for_unpicklable_dict_subclass(self):
+        class LocalReceipt(dict):
+            pass
+        result = Runtime(self.db, [Step('a','x',attempts=1)], {
+            'x':Tool(lambda *args: LocalReceipt(ok=True), timeout_seconds=2),
+        }).advance()
+        self.assertEqual(result['steps']['a']['result'], {'ok':True})
+        self.assertEqual(result['used_calls'], 1)
+
     def test_child_file_limits_cannot_raise_inherited_soft_ceilings(self):
         import resource
         from unittest.mock import patch

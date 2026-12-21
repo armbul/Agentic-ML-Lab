@@ -69,7 +69,7 @@ def _worker_mouth(pipe, callback, args, inputs, key, working_directory,
             _lower_worker_limit(resource.RLIMIT_AS, address_space_limit_bytes)
         value=callback(args,inputs,key);frozen=canonical(value)
         if len(frozen.encode())>max_result_bytes:raise ValueError('Tool result exceeds byte limit')
-        pipe.send(('ok',value))
+        pipe.send(('ok',frozen))
     except BaseException as error:
         pipe.send(('error',type(error).__name__+': '+str(error)))
     finally: pipe.close()
@@ -106,7 +106,7 @@ def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
             process.join()
         process.close()
     if kind=='error':raise RuntimeError('Worker '+payload)
-    return payload
+    return json.loads(payload)
 
 @dataclass(frozen=True)
 class Step:

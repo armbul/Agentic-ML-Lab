@@ -60,3 +60,5 @@ See [apply a memory ceiling to the caption workflow](BOUNDED_WORKERS.md) for rep
 
 See [keep inherited worker ceilings intact](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [return canonical json from timed workers](BOUNDED_WORKERS.md) for reproduction steps.
+

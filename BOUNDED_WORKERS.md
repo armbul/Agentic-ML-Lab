@@ -98,3 +98,7 @@ With the caption dependency installed, pass `--address-space-limit-bytes 4294967
 ## Keep inherited worker ceilings intact
 
 A timed worker now picks the smallest finite ceiling from the requested value and the inherited soft and hard limits. It uses the same rule for descriptor count, file size and address space. The regression simulates inherited file and descriptor soft ceilings of 8,192 bytes and 32 descriptors. A forked worker requested 32,768 bytes and 48 descriptors and received the original stricter ceilings. Run `python -m unittest test_lab.AgenticTests.test_child_file_limits_cannot_raise_inherited_soft_ceilings`. All 30 tests passed. Requests now only tighten OS limits, and the actual budget depends on the parent process. Next record effective limits in workflow diagnostics.
+
+## Return canonical JSON from timed workers
+
+Timed workers already serialize outputs to enforce a JSON byte ceiling. They now send that same JSON string inside the process pipe message, and the parent decodes it before validation. This fixes a failure for JSON-compatible values whose Python class cannot be pickled. The pipe still carries a multiprocessing envelope. Run `python -m unittest test_lab.AgenticTests.test_worker_returns_json_even_for_unpicklable_dict_subclass` after dependency setup. A local dict subclass returned `{"ok": true}` in one call and all 31 tests passed. Next report effective resource ceilings in workflow diagnostics.
