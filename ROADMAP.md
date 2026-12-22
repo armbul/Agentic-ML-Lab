@@ -55,3 +55,5 @@ December 21 update. Keep inherited worker ceilings intact. See [the feature guid
 
 December 22 update. Return canonical JSON from timed workers. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
 
+December 23 update. Record effective worker limits in success receipts. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
+

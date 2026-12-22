@@ -55,28 +55,30 @@ def _lower_worker_limit(kind, requested):
     soft, hard = resource.getrlimit(kind)
     ceiling = min([requested] + [n for n in (soft, hard) if n != resource.RLIM_INFINITY])
     resource.setrlimit(kind, (ceiling, ceiling))
+    return ceiling
 
 
 def _worker_mouth(pipe, callback, args, inputs, key, working_directory,
                   max_result_bytes, file_size_limit_bytes, open_file_limit, address_space_limit_bytes):
     try:
+        limits = {}
         if working_directory is not None: os.chdir(working_directory)
         if file_size_limit_bytes is not None:
-            _lower_worker_limit(resource.RLIMIT_FSIZE, file_size_limit_bytes)
+            limits['file_size_limit_bytes'] = _lower_worker_limit(resource.RLIMIT_FSIZE, file_size_limit_bytes)
         if open_file_limit is not None:
-            _lower_worker_limit(resource.RLIMIT_NOFILE, open_file_limit)
+            limits['open_file_limit'] = _lower_worker_limit(resource.RLIMIT_NOFILE, open_file_limit)
         if address_space_limit_bytes is not None:
-            _lower_worker_limit(resource.RLIMIT_AS, address_space_limit_bytes)
+            limits['address_space_limit_bytes'] = _lower_worker_limit(resource.RLIMIT_AS, address_space_limit_bytes)
         value=callback(args,inputs,key);frozen=canonical(value)
         if len(frozen.encode())>max_result_bytes:raise ValueError('Tool result exceeds byte limit')
-        pipe.send(('ok',frozen))
+        pipe.send(('ok',(frozen,limits)))
     except BaseException as error:
         pipe.send(('error',type(error).__name__+': '+str(error)))
     finally: pipe.close()
 
 def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
                  max_result_bytes,file_size_limit_bytes,open_file_limit=None,
-                 address_space_limit_bytes=None):
+                 address_space_limit_bytes=None, *, diagnostics=None):
     context=multiprocessing.get_context('fork')
     parent,child=context.Pipe(duplex=False)
     process=context.Process(target=_worker_mouth,args=(child,callback,args,inputs,key,working_directory,max_result_bytes,file_size_limit_bytes,open_file_limit,address_space_limit_bytes),daemon=True)
@@ -106,7 +108,10 @@ def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
             process.join()
         process.close()
     if kind=='error':raise RuntimeError('Worker '+payload)
-    return json.loads(payload)
+    frozen, limits = payload
+    if diagnostics is not None:
+        diagnostics.update(limits)
+    return json.loads(frozen)
 
 @dataclass(frozen=True)
 class Step:
@@ -255,10 +260,11 @@ class Runtime:
                         key=digest({'plan':self.fingerprint,'step':s.name})
                         tool=self.tools[s.tool]
                         call_args=(copy.deepcopy(s.args or {}),inputs,key)
+                        limits={}
                         result=(bounded_call(tool.call,*call_args,tool.timeout_seconds,
                                              tool.working_directory,tool.max_result_bytes,
                                              tool.file_size_limit_bytes,tool.open_file_limit,
-                                             tool.address_space_limit_bytes)
+                                             tool.address_space_limit_bytes,diagnostics=limits)
                                 if tool.timeout_seconds is not None else tool.call(*call_args))
                         frozen=canonical(result)
                         if len(frozen.encode())>tool.max_result_bytes:raise ValueError('Tool result exceeds byte limit')
@@ -271,7 +277,10 @@ class Runtime:
                         self._event(db,s.name,'retry' if status=='pending' else 'failed');db.commit()
                     else:
                         db.execute('update steps set status="succeeded",result=?,error=null where name=?',(frozen,s.name))
-                        self._event(db,s.name,'succeeded',{'result_sha256':digest(result)});db.commit()
+                        receipt={'result_sha256':digest(result)}
+                        if limits:
+                            receipt['effective_worker_limits']=limits
+                        self._event(db,s.name,'succeeded',receipt);db.commit()
                 rows={r[0]:{'status':r[1],'attempts':r[2],'result':json.loads(r[3]) if r[3] else None,'error':r[4]}
                       for r in db.execute('select * from steps')}
                 used=db.execute('select used from run').fetchone()[0]

@@ -28,6 +28,9 @@ class AgenticTests(unittest.TestCase):
                 timeout_seconds=2, file_size_limit_bytes=32768, open_file_limit=48,
             )}).advance()
         self.assertEqual(result['steps']['a']['result'], [8192, 32])
+        receipt = next(event['payload'] for event in result['events'] if event['kind']=='succeeded')
+        self.assertEqual(receipt['effective_worker_limits'],
+                         {'file_size_limit_bytes':8192, 'open_file_limit':32})
         self.assertEqual(applied, {})
 
     def test_workflow_memory_limit_is_applied_to_training(self):

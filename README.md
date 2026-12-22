@@ -62,3 +62,5 @@ See [keep inherited worker ceilings intact](BOUNDED_WORKERS.md) for reproduction
 
 See [return canonical json from timed workers](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [record effective worker limits in success receipts](BOUNDED_WORKERS.md) for reproduction steps.
+

@@ -120,3 +120,7 @@ A timed worker now picks the smallest finite ceiling from the requested value an
 
 Timed workers already serialize outputs to enforce a JSON byte ceiling. They now send that same JSON string inside the process pipe message, and the parent decodes it before validation. This fixes a failure for JSON-compatible values whose Python class cannot be pickled. The pipe still carries a multiprocessing envelope. Run `python -m unittest test_lab.AgenticTests.test_worker_returns_json_even_for_unpicklable_dict_subclass` after dependency setup. A local dict subclass returned `{"ok": true}` in one call and all 31 tests passed. Next report effective resource ceilings in workflow diagnostics.
 
+## 2026-12-23 Record effective worker limits in success receipts
+
+A timed worker sends its applied limits alongside the canonical JSON result. The runtime records them in `effective_worker_limits` on the SQLite success event and keeps tool outputs and validators independent of this metadata. The regression simulated inherited ceilings and confirmed the receipt reports 8,192 bytes and 32 descriptors. Run `python -m unittest test_lab.AgenticTests.test_child_file_limits_cannot_raise_inherited_soft_ceilings`. All 31 tests passed. Only explicitly configured limits appear, and failed or untimed calls carry no limit receipt. Next extend diagnostics to failed worker attempts.
+
