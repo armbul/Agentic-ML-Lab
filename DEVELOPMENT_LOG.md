@@ -124,3 +124,7 @@ Timed workers already serialize outputs to enforce a JSON byte ceiling. They now
 
 A timed worker sends its applied limits alongside the canonical JSON result. The runtime records them in `effective_worker_limits` on the SQLite success event and keeps tool outputs and validators independent of this metadata. The regression simulated inherited ceilings and confirmed the receipt reports 8,192 bytes and 32 descriptors. Run `python -m unittest test_lab.AgenticTests.test_child_file_limits_cannot_raise_inherited_soft_ceilings`. All 31 tests passed. Only explicitly configured limits appear, and failed or untimed calls carry no limit receipt. Next extend diagnostics to failed worker attempts.
 
+## 2026-12-24 Record applied limits on worker exceptions
+
+The exception reply now carries the limits applied before the failure. Retry and failed events store those limits without changing the tool result or exception text. The synthetic failure recorded a 4,096-byte file ceiling. Run `python -m unittest test_lab.AgenticTests.test_failed_worker_reports_applied_limit`; all 32 tests passed. Workers killed before sending a reply still have no confirmed limit metadata. Next examine timeout diagnostics.
+

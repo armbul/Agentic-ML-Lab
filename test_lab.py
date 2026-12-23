@@ -7,6 +7,15 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_failed_worker_reports_applied_limit(self):
+        def fail(*args):
+            raise ValueError('synthetic tool failure')
+        report = Runtime(self.db, [Step('a','x',attempts=1)], {
+            'x':Tool(fail,timeout_seconds=2,file_size_limit_bytes=4096),
+        }).advance()
+        event = next(event for event in report['events'] if event['kind']=='failed')
+        self.assertEqual(event['payload']['effective_worker_limits']['file_size_limit_bytes'],4096)
+
     def test_worker_returns_json_even_for_unpicklable_dict_subclass(self):
         class LocalReceipt(dict):
             pass

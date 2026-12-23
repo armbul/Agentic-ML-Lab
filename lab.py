@@ -60,8 +60,8 @@ def _lower_worker_limit(kind, requested):
 
 def _worker_mouth(pipe, callback, args, inputs, key, working_directory,
                   max_result_bytes, file_size_limit_bytes, open_file_limit, address_space_limit_bytes):
+    limits = {}
     try:
-        limits = {}
         if working_directory is not None: os.chdir(working_directory)
         if file_size_limit_bytes is not None:
             limits['file_size_limit_bytes'] = _lower_worker_limit(resource.RLIMIT_FSIZE, file_size_limit_bytes)
@@ -73,7 +73,7 @@ def _worker_mouth(pipe, callback, args, inputs, key, working_directory,
         if len(frozen.encode())>max_result_bytes:raise ValueError('Tool result exceeds byte limit')
         pipe.send(('ok',(frozen,limits)))
     except BaseException as error:
-        pipe.send(('error',type(error).__name__+': '+str(error)))
+        pipe.send(('error',(type(error).__name__+': '+str(error),limits)))
     finally: pipe.close()
 
 def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
@@ -107,10 +107,10 @@ def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
             process.kill()
             process.join()
         process.close()
-    if kind=='error':raise RuntimeError('Worker '+payload)
     frozen, limits = payload
     if diagnostics is not None:
         diagnostics.update(limits)
+    if kind=='error':raise RuntimeError('Worker '+frozen)
     return json.loads(frozen)
 
 @dataclass(frozen=True)
@@ -255,12 +255,12 @@ class Runtime:
                     db.execute('update run set used=used+1')
                     db.execute('update steps set status="running",attempts=attempts+1 where name=?',(s.name,))
                     self._event(db,s.name,'started',{'attempt':state['attempts']+1});db.commit();calls+=1
+                    limits={}
                     try:
                         # Retry key survives crashes. Tool authors must honor replay safety.
                         key=digest({'plan':self.fingerprint,'step':s.name})
                         tool=self.tools[s.tool]
                         call_args=(copy.deepcopy(s.args or {}),inputs,key)
-                        limits={}
                         result=(bounded_call(tool.call,*call_args,tool.timeout_seconds,
                                              tool.working_directory,tool.max_result_bytes,
                                              tool.file_size_limit_bytes,tool.open_file_limit,
@@ -274,7 +274,8 @@ class Runtime:
                     except Exception as oops:
                         status='pending' if state['attempts']+1<s.attempts else 'failed'
                         db.execute('update steps set status=?,error=? where name=?',(status,type(oops).__name__+': '+str(oops),s.name))
-                        self._event(db,s.name,'retry' if status=='pending' else 'failed');db.commit()
+                        receipt = {'effective_worker_limits': limits} if limits else None
+                        self._event(db,s.name,'retry' if status=='pending' else 'failed',receipt);db.commit()
                     else:
                         db.execute('update steps set status="succeeded",result=?,error=null where name=?',(frozen,s.name))
                         receipt={'result_sha256':digest(result)}

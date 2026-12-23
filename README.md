@@ -64,3 +64,5 @@ See [return canonical json from timed workers](BOUNDED_WORKERS.md) for reproduct
 
 See [record effective worker limits in success receipts](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [record applied limits on worker exceptions](BOUNDED_WORKERS.md) for reproduction steps.
+

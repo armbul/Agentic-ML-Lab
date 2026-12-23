@@ -57,3 +57,5 @@ December 22 update. Return canonical JSON from timed workers. See [the feature g
 
 December 23 update. Record effective worker limits in success receipts. See [the feature guide](BOUNDED_WORKERS.md) for results and next steps.
 
+December 24 update. Record applied limits on worker exceptions. See [the guide](BOUNDED_WORKERS.md) for results and next steps.
+
