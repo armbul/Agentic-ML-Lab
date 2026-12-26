@@ -162,6 +162,8 @@ class AgenticTests(unittest.TestCase):
             'x':Tool(nap,timeout_seconds=.03)}).advance()
         self.assertEqual(result['status'],'failed')
         self.assertIn('TimeoutError',result['steps']['a']['error'])
+        failed = next(event for event in result['events'] if event['kind']=='failed')
+        self.assertEqual(failed['payload'], {'worker_timeout_seconds': .03})
         self.assertEqual(result['used_calls'],1)
         self.assertLess(time.monotonic()-started,.4)
 

@@ -110,3 +110,7 @@ A timed worker sends its applied limits alongside the canonical JSON result. The
 ## Record applied limits on worker exceptions
 
 The exception reply now carries the limits applied before the failure. Retry and failed events store those limits without changing the tool result or exception text. The synthetic failure recorded a 4,096-byte file ceiling. Run `python -m unittest test_lab.AgenticTests.test_failed_worker_reports_applied_limit`; all 32 tests passed. Workers killed before sending a reply still have no confirmed limit metadata. Next examine timeout diagnostics.
+
+## Record configured deadlines on worker timeouts
+
+Timed calls now record `worker_timeout_seconds` in failed or retry events when the parent deadline expires. The regression stops a sleeping callback and records a 0.03-second deadline. Run `python -m unittest test_lab.AgenticTests.test_bounded_worker_timeout_is_terminal_and_counted` after dependency setup. All 32 tests passed. The event records parent configuration and gives no confirmation of limits applied by a child that could not report them. Next distinguish waiting for results from waiting for worker exit.

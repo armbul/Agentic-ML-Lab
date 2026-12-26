@@ -66,3 +66,5 @@ See [record effective worker limits in success receipts](BOUNDED_WORKERS.md) for
 
 See [record applied limits on worker exceptions](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [record configured deadlines on worker timeouts](BOUNDED_WORKERS.md) for reproduction steps.
+

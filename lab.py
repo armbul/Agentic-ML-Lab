@@ -76,6 +76,10 @@ def _worker_mouth(pipe, callback, args, inputs, key, working_directory,
         pipe.send(('error',(type(error).__name__+': '+str(error),limits)))
     finally: pipe.close()
 
+class WorkerTimeoutError(TimeoutError):
+    pass
+
+
 def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
                  max_result_bytes,file_size_limit_bytes,open_file_limit=None,
                  address_space_limit_bytes=None, *, diagnostics=None):
@@ -87,7 +91,7 @@ def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
     deadline = monotonic() + timeout_seconds
     try:
         if not parent.poll(timeout_seconds):
-            raise TimeoutError(f'Tool exceeded {timeout_seconds} seconds')
+            raise WorkerTimeoutError(f'Tool exceeded {timeout_seconds} seconds')
         # Drain before joining. A full pipe will happily outwait both processes.
         try:
             reply = parent.recv()
@@ -95,7 +99,7 @@ def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
             reply = None
         process.join(max(0, deadline - monotonic()))
         if process.is_alive():
-            raise TimeoutError(f'Tool exceeded {timeout_seconds} seconds')
+            raise WorkerTimeoutError(f'Tool exceeded {timeout_seconds} seconds')
         if reply is None:
             if process.exitcode == -signal.SIGXFSZ:
                 raise RuntimeError('Worker exceeded file size limit')
@@ -275,6 +279,8 @@ class Runtime:
                         status='pending' if state['attempts']+1<s.attempts else 'failed'
                         db.execute('update steps set status=?,error=? where name=?',(status,type(oops).__name__+': '+str(oops),s.name))
                         receipt = {'effective_worker_limits': limits} if limits else None
+                        if isinstance(oops, WorkerTimeoutError):
+                            receipt = {'worker_timeout_seconds': tool.timeout_seconds}
                         self._event(db,s.name,'retry' if status=='pending' else 'failed',receipt);db.commit()
                     else:
                         db.execute('update steps set status="succeeded",result=?,error=null where name=?',(frozen,s.name))

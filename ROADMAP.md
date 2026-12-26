@@ -59,3 +59,5 @@ December 23 update. Record effective worker limits in success receipts. See [the
 
 December 24 update. Record applied limits on worker exceptions. See [the guide](BOUNDED_WORKERS.md) for results and next steps.
 
+December 27 update. See [record configured deadlines on worker timeouts](BOUNDED_WORKERS.md).
+
