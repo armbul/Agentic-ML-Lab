@@ -61,3 +61,5 @@ December 24 update. Record applied limits on worker exceptions. See [the guide](
 
 December 27 update. See [record configured deadlines on worker timeouts](BOUNDED_WORKERS.md).
 
+December 28 update. See [distinguish worker timeout phases](BOUNDED_WORKERS.md).
+

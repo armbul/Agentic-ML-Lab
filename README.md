@@ -68,3 +68,5 @@ See [record applied limits on worker exceptions](BOUNDED_WORKERS.md) for reprodu
 
 See [record configured deadlines on worker timeouts](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [distinguish worker timeout phases](BOUNDED_WORKERS.md) for reproduction steps.
+

@@ -132,3 +132,7 @@ The exception reply now carries the limits applied before the failure. Retry and
 
 Timed calls now record `worker_timeout_seconds` in failed or retry events when the parent deadline expires. The regression stops a sleeping callback and records a 0.03-second deadline. Run `python -m unittest test_lab.AgenticTests.test_bounded_worker_timeout_is_terminal_and_counted` after dependency setup. All 32 tests passed. The event records parent configuration and gives no confirmation of limits applied by a child that could not report them. Next distinguish waiting for results from waiting for worker exit.
 
+## 2026-12-28 Distinguish worker timeout phases
+
+A parent timeout now records `worker_timeout_phase` as `await_result` when polling expires or `await_exit` when the reply path has finished but the process has not exited. The sleeping callback regression recorded `await_result` with a 0.03-second deadline and one charged call. Reproduce with `python -m unittest test_lab.AgenticTests.test_bounded_worker_timeout_is_terminal_and_counted` after dependency setup. All 32 tests passed. This diagnostic does not confirm limits applied by an unresponsive worker. Next test the post-reply exit path explicitly.
+
