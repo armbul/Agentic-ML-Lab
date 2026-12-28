@@ -136,3 +136,7 @@ Timed calls now record `worker_timeout_seconds` in failed or retry events when t
 
 A parent timeout now records `worker_timeout_phase` as `await_result` when polling expires or `await_exit` when the reply path has finished but the process has not exited. The sleeping callback regression recorded `await_result` with a 0.03-second deadline and one charged call. Reproduce with `python -m unittest test_lab.AgenticTests.test_bounded_worker_timeout_is_terminal_and_counted` after dependency setup. All 32 tests passed. This diagnostic does not confirm limits applied by an unresponsive worker. Next test the post-reply exit path explicitly.
 
+## 2026-12-29 Preserve worker limits when exit times out
+
+If a worker sends a reply and then fails to exit on time, the failed event keeps the resource limits confirmed in that reply. The run still charges the attempt and discards its result. Reproduce with `python -m unittest test_lab.AgenticTests.test_worker_that_replies_but_does_not_exit_is_charged`. The synthetic worker recorded await_exit and the 4,096-byte ceiling after one call. All 33 tests passed. Timeouts before any reply still have no applied-limit receipt. Next cover retries after an exit timeout.
+

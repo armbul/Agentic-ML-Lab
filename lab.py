@@ -101,6 +101,8 @@ def bounded_call(callback,args,inputs,key,timeout_seconds,working_directory,
             reply = None
         process.join(max(0, deadline - monotonic()))
         if process.is_alive():
+            if reply is not None and diagnostics is not None:
+                diagnostics.update(reply[1][1])
             raise WorkerTimeoutError(f'Tool exceeded {timeout_seconds} seconds', 'await_exit')
         if reply is None:
             if process.exitcode == -signal.SIGXFSZ:
@@ -282,7 +284,7 @@ class Runtime:
                         db.execute('update steps set status=?,error=? where name=?',(status,type(oops).__name__+': '+str(oops),s.name))
                         receipt = {'effective_worker_limits': limits} if limits else None
                         if isinstance(oops, WorkerTimeoutError):
-                            receipt = {'worker_timeout_seconds': tool.timeout_seconds,
+                            receipt = {**(receipt or {}), 'worker_timeout_seconds': tool.timeout_seconds,
                                        'worker_timeout_phase': oops.phase}
                         self._event(db,s.name,'retry' if status=='pending' else 'failed',receipt);db.commit()
                     else:

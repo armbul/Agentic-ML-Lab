@@ -7,6 +7,24 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_worker_that_replies_but_does_not_exit_is_charged(self):
+        import lab
+        from unittest.mock import patch
+        worker = lab._worker_mouth
+        def linger(*args):
+            worker(*args)
+            time.sleep(3)
+        with patch.object(lab, '_worker_mouth', linger):
+            result = Runtime(self.db, [Step('a','x',attempts=1)], {
+                'x':Tool(lambda *args: {'ok':True}, timeout_seconds=.5, file_size_limit_bytes=4096),
+            }).advance()
+        self.assertEqual(result['status'], 'failed')
+        self.assertEqual(result['used_calls'], 1)
+        self.assertIsNone(result['steps']['a']['result'])
+        event = next(event for event in result['events'] if event['kind']=='failed')
+        self.assertEqual(event['payload']['worker_timeout_phase'], 'await_exit')
+        self.assertEqual(event['payload']['effective_worker_limits'], {'file_size_limit_bytes':4096})
+
     def test_failed_worker_reports_applied_limit(self):
         def fail(*args):
             raise ValueError('synthetic tool failure')

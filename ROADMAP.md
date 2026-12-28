@@ -63,3 +63,5 @@ December 27 update. See [record configured deadlines on worker timeouts](BOUNDED
 
 December 28 update. See [distinguish worker timeout phases](BOUNDED_WORKERS.md).
 
+December 29 update. See [preserve worker limits when exit times out](BOUNDED_WORKERS.md).
+

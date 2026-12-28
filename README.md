@@ -70,3 +70,5 @@ See [record configured deadlines on worker timeouts](BOUNDED_WORKERS.md) for rep
 
 See [distinguish worker timeout phases](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [preserve worker limits when exit times out](BOUNDED_WORKERS.md) for reproduction steps.
+
