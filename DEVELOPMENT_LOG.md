@@ -140,3 +140,7 @@ A parent timeout now records `worker_timeout_phase` as `await_result` when polli
 
 If a worker sends a reply and then fails to exit on time, the failed event keeps the resource limits confirmed in that reply. The run still charges the attempt and discards its result. Reproduce with `python -m unittest test_lab.AgenticTests.test_worker_that_replies_but_does_not_exit_is_charged`. The synthetic worker recorded await_exit and the 4,096-byte ceiling after one call. All 33 tests passed. Timeouts before any reply still have no applied-limit receipt. Next cover retries after an exit timeout.
 
+## 2026-12-30 Identify timed-out attempts in retry events
+
+Timeout receipts now store the one-based worker attempt number. The synthetic regression lets attempt one reply and then linger past the exit deadline, and lets attempt two complete. It recorded attempt one as await_exit and charged two calls in total. Run `python -m unittest test_lab.AgenticTests.test_exit_timeout_retry_records_attempt_and_can_succeed` after setup. All 34 tests passed. The regression exercises an injected worker delay. Next test budget exhaustion across repeated exit timeouts.
+

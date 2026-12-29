@@ -7,6 +7,30 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_exit_timeout_retry_records_attempt_and_can_succeed(self):
+        import lab
+        from unittest.mock import patch
+        original = lab._worker_mouth
+        launches = 0
+        def linger(*args):
+            original(*args)
+            time.sleep(3)
+        def select_worker(*args, **kwargs):
+            nonlocal launches
+            launches += 1
+            with patch.object(lab, '_worker_mouth', linger if launches == 1 else original):
+                return bounded(*args, **kwargs)
+        bounded = lab.bounded_call
+        with patch.object(lab, 'bounded_call', select_worker):
+            report = Runtime(self.db, [Step('a','x',attempts=2)], {
+                'x':Tool(lambda *args: {'ok':True}, timeout_seconds=.5),
+            }).advance()
+        self.assertEqual(report['status'], 'completed')
+        self.assertEqual(report['used_calls'], 2)
+        retry = next(e for e in report['events'] if e['kind']=='retry')
+        self.assertEqual(retry['payload']['worker_attempt'], 1)
+        self.assertEqual(retry['payload']['worker_timeout_phase'], 'await_exit')
+
     def test_worker_that_replies_but_does_not_exit_is_charged(self):
         import lab
         from unittest.mock import patch
@@ -182,6 +206,7 @@ class AgenticTests(unittest.TestCase):
         self.assertIn('TimeoutError',result['steps']['a']['error'])
         failed = next(event for event in result['events'] if event['kind']=='failed')
         self.assertEqual(failed['payload'], {'worker_timeout_seconds': .03,
+                                             'worker_attempt': 1,
                                              'worker_timeout_phase': 'await_result'})
         self.assertEqual(result['used_calls'],1)
         self.assertLess(time.monotonic()-started,.4)

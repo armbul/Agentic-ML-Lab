@@ -285,6 +285,7 @@ class Runtime:
                         receipt = {'effective_worker_limits': limits} if limits else None
                         if isinstance(oops, WorkerTimeoutError):
                             receipt = {**(receipt or {}), 'worker_timeout_seconds': tool.timeout_seconds,
+                                       'worker_attempt': state['attempts']+1,
                                        'worker_timeout_phase': oops.phase}
                         self._event(db,s.name,'retry' if status=='pending' else 'failed',receipt);db.commit()
                     else:

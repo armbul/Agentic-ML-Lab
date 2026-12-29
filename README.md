@@ -72,3 +72,5 @@ See [distinguish worker timeout phases](BOUNDED_WORKERS.md) for reproduction ste
 
 See [preserve worker limits when exit times out](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [identify timed-out attempts in retry events](BOUNDED_WORKERS.md) for reproduction steps.
+

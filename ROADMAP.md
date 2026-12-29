@@ -65,3 +65,5 @@ December 28 update. See [distinguish worker timeout phases](BOUNDED_WORKERS.md).
 
 December 29 update. See [preserve worker limits when exit times out](BOUNDED_WORKERS.md).
 
+December 30 update. See [identify timed-out attempts in retry events](BOUNDED_WORKERS.md).
+
