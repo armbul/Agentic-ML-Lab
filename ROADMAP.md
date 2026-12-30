@@ -67,3 +67,5 @@ December 29 update. See [preserve worker limits when exit times out](BOUNDED_WOR
 
 December 30 update. See [identify timed-out attempts in retry events](BOUNDED_WORKERS.md).
 
+December 31 update. See [record remaining budget after worker timeouts](BOUNDED_WORKERS.md).
+

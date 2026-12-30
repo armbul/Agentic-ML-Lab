@@ -126,3 +126,7 @@ If a worker sends a reply and then fails to exit on time, the failed event keeps
 ## Identify timed-out attempts in retry events
 
 Timeout receipts now store the one-based worker attempt number. The synthetic regression lets attempt one reply and then linger past the exit deadline, and lets attempt two complete. It recorded attempt one as await_exit and charged two calls in total. Run `python -m unittest test_lab.AgenticTests.test_exit_timeout_retry_records_attempt_and_can_succeed` after setup. All 34 tests passed. The regression exercises an injected worker delay. Next test budget exhaustion across repeated exit timeouts.
+
+## Record remaining budget after worker timeouts
+
+Timeout events include the remaining global budget after charging the current attempt. Run `python -m unittest test_lab.AgenticTests.test_repeated_exit_timeouts_exhaust_budget_without_extra_call` after setup. Two synthetic post-reply exit timeouts recorded budgets of one and zero and stopped with budget_exhausted, with the third permitted attempt unused. All 35 tests passed. Next check pause and resume across exhausted runs.

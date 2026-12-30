@@ -7,6 +7,23 @@ from lab import Runtime,Step,Tool,evaluation_contract,critic_contract
 from lab import run
 
 class AgenticTests(unittest.TestCase):
+    def test_repeated_exit_timeouts_exhaust_budget_without_extra_call(self):
+        import lab
+        from unittest.mock import patch
+        worker = lab._worker_mouth
+        def linger(*args):
+            worker(*args)
+            time.sleep(3)
+        with patch.object(lab, '_worker_mouth', linger):
+            report = Runtime(self.db, [Step('a','x',attempts=3)], {
+                'x':Tool(lambda *args: {'ok':True}, timeout_seconds=.5),
+            }, budget=2).advance()
+        self.assertEqual(report['status'], 'budget_exhausted')
+        self.assertEqual(report['used_calls'], 2)
+        receipts = [e['payload'] for e in report['events'] if e['kind']=='retry']
+        self.assertEqual([r['remaining_call_budget'] for r in receipts], [1,0])
+        self.assertEqual([r['worker_timeout_phase'] for r in receipts], ['await_exit']*2)
+
     def test_exit_timeout_retry_records_attempt_and_can_succeed(self):
         import lab
         from unittest.mock import patch
@@ -207,6 +224,7 @@ class AgenticTests(unittest.TestCase):
         failed = next(event for event in result['events'] if event['kind']=='failed')
         self.assertEqual(failed['payload'], {'worker_timeout_seconds': .03,
                                              'worker_attempt': 1,
+                                             'remaining_call_budget': 7,
                                              'worker_timeout_phase': 'await_result'})
         self.assertEqual(result['used_calls'],1)
         self.assertLess(time.monotonic()-started,.4)
