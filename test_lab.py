@@ -20,6 +20,11 @@ class AgenticTests(unittest.TestCase):
             }, budget=2).advance()
         self.assertEqual(report['status'], 'budget_exhausted')
         self.assertEqual(report['used_calls'], 2)
+        resumed = Runtime(self.db, [Step('a','x',attempts=3)], {
+            'x':Tool(lambda *args: self.fail('Budget must survive reopen'), timeout_seconds=.5),
+        }, budget=2).advance()
+        self.assertEqual(resumed, report)
+        self.assertEqual(resumed['remaining_call_budget'], 0)
         receipts = [e['payload'] for e in report['events'] if e['kind']=='retry']
         self.assertEqual([r['remaining_call_budget'] for r in receipts], [1,0])
         self.assertEqual([r['worker_timeout_phase'] for r in receipts], ['await_exit']*2)

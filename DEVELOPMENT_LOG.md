@@ -148,3 +148,7 @@ Timeout receipts now store the one-based worker attempt number. The synthetic re
 
 Timeout events include the remaining global budget after charging the current attempt. Run `python -m unittest test_lab.AgenticTests.test_repeated_exit_timeouts_exhaust_budget_without_extra_call` after setup. Two synthetic post-reply exit timeouts recorded budgets of one and zero and stopped with budget_exhausted, with the third permitted attempt unused. All 35 tests passed. Next check pause and resume across exhausted runs.
 
+## 2027-01-01 Expose persisted budget in run summaries
+
+Run summaries now include remaining_call_budget calculated from the persisted call count, including on reopen. Run `python -m unittest test_lab.AgenticTests.test_repeated_exit_timeouts_exhaust_budget_without_extra_call` after setup. Reopening the synthetic exhausted run returned the same events and zero remaining calls, with no third attempt. All 35 tests passed. Next exercise pause and resume with one remaining call.
+

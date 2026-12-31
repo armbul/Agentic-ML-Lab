@@ -299,7 +299,8 @@ class Runtime:
                       for r in db.execute('select * from steps')}
                 used=db.execute('select used from run').fetchone()[0]
                 status='completed' if all(r['status'] in ('succeeded','skipped') for r in rows.values()) else 'failed' if any(r['status']=='failed' for r in rows.values()) else 'budget_exhausted' if used>=self.budget else 'paused'
-                return {'status':status,'used_calls':used,'steps':rows,'events':[dict(seq=a,step=b,kind=c,payload=json.loads(d)) for a,b,c,d in db.execute('select * from events order by seq')]}
+                return {'status':status,'used_calls':used,'remaining_call_budget':self.budget-used,
+                        'steps':rows,'events':[dict(seq=a,step=b,kind=c,payload=json.loads(d)) for a,b,c,d in db.execute('select * from events order by seq')]}
 
 
 """Plan -> execute -> critique -> repair -> verify, with an intentionally short first decode."""

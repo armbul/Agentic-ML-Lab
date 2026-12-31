@@ -76,3 +76,5 @@ See [identify timed-out attempts in retry events](BOUNDED_WORKERS.md) for reprod
 
 See [record remaining budget after worker timeouts](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [expose persisted budget in run summaries](BOUNDED_WORKERS.md) for reproduction steps.
+

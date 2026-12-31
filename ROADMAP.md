@@ -69,3 +69,5 @@ December 30 update. See [identify timed-out attempts in retry events](BOUNDED_WO
 
 December 31 update. See [record remaining budget after worker timeouts](BOUNDED_WORKERS.md).
 
+January 1 update. See [expose persisted budget in run summaries](BOUNDED_WORKERS.md).
+
