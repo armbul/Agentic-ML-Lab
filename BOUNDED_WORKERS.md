@@ -134,3 +134,7 @@ Timeout events include the remaining global budget after charging the current at
 ## Expose persisted budget in run summaries
 
 Run summaries now include remaining_call_budget calculated from the persisted call count, including on reopen. Run `python -m unittest test_lab.AgenticTests.test_repeated_exit_timeouts_exhaust_budget_without_extra_call` after setup. Reopening the synthetic exhausted run returned the same events and zero remaining calls, with no third attempt. All 35 tests passed. Next exercise pause and resume with one remaining call.
+
+## Configure the workflow call budget
+
+The example CLI accepts `--budget 5` in a fresh run directory. Keep the same budget when resuming, because it is part of the persisted plan fingerprint. Run first with `--slice-calls 4`, then without the slice option. The synthetic integration paused with one remaining call, completed on call five, and launched no extra tool on reopen. All 35 tests passed. Next test exhaustion with a budget below the workflow requirement.

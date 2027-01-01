@@ -78,3 +78,5 @@ See [record remaining budget after worker timeouts](BOUNDED_WORKERS.md) for repr
 
 See [expose persisted budget in run summaries](BOUNDED_WORKERS.md) for reproduction steps.
 
+See [configure the workflow call budget](BOUNDED_WORKERS.md) for reproduction steps.
+

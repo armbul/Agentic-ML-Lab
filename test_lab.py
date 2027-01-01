@@ -377,10 +377,12 @@ class AgenticTests(unittest.TestCase):
         root=Path(self.tmp.name)/'demo'
         import os
         manifest=Path(os.environ['CAPTION_DATASET_MANIFEST'])
-        a=run(manifest,root,slice_calls=2);self.assertEqual(a['status'],'paused')
-        b=run(manifest,root);self.assertEqual(b['status'],'completed');self.assertEqual(b['used_calls'],5)
+        a=run(manifest,root,slice_calls=4,budget=5);self.assertEqual(a['status'],'paused')
+        self.assertEqual(a['remaining_call_budget'],1)
+        b=run(manifest,root,budget=5);self.assertEqual(b['status'],'completed');self.assertEqual(b['used_calls'],5)
+        self.assertEqual(b['remaining_call_budget'],0)
         self.assertTrue(b['steps']['critic']['result']['needs_repair'])
         self.assertTrue(b['steps']['final']['result']['verified_complete'])
         self.assertEqual(b['steps']['short']['result']['checkpoint_sha256'],b['steps']['repair']['result']['checkpoint_sha256'])
-        self.assertEqual(run(manifest,root)['used_calls'],5)
+        self.assertEqual(run(manifest,root,budget=5)['used_calls'],5)
 

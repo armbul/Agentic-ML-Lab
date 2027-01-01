@@ -71,3 +71,5 @@ December 31 update. See [record remaining budget after worker timeouts](BOUNDED_
 
 January 1 update. See [expose persisted budget in run summaries](BOUNDED_WORKERS.md).
 
+January 2 update. See [configure the workflow call budget](BOUNDED_WORKERS.md).
+

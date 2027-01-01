@@ -314,7 +314,7 @@ from captioning.model import CaptionRNN
 from captioning.evaluation import evaluate_checkpoint
 
 
-def run(manifest, output, *, slice_calls=None, address_space_limit_bytes=None):
+def run(manifest, output, *, slice_calls=None, address_space_limit_bytes=None, budget=8):
     root=Path(output).resolve();root.mkdir(parents=True,exist_ok=True)
     manifest=Path(manifest).resolve(); dataset=load_dataset(manifest)
     def train(args, inputs, key):
@@ -366,7 +366,7 @@ def run(manifest, output, *, slice_calls=None, address_space_limit_bytes=None):
     if address_space_limit_bytes is not None:
         registry = {name: replace(tool, address_space_limit_bytes=address_space_limit_bytes)
                     for name, tool in registry.items()}
-    result=Runtime(root/'run.sqlite',steps,registry,budget=8,
+    result=Runtime(root/'run.sqlite',steps,registry,budget=budget,
                    allowed_capabilities=grants).advance(max_calls=slice_calls)
     (root/'status.json').write_text(json.dumps(result,indent=2,allow_nan=False)+'\n')
     return result
@@ -375,7 +375,8 @@ def run(manifest, output, *, slice_calls=None, address_space_limit_bytes=None):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--manifest',required=True);p.add_argument('--output',required=True);p.add_argument('--slice-calls',type=int)
     p.add_argument('--address-space-limit-bytes',type=int)
+    p.add_argument('--budget',type=int,default=8)
     a=p.parse_args();print(json.dumps(run(a.manifest,a.output,slice_calls=a.slice_calls,
-        address_space_limit_bytes=a.address_space_limit_bytes),indent=2,allow_nan=False))
+        address_space_limit_bytes=a.address_space_limit_bytes,budget=a.budget),indent=2,allow_nan=False))
 if __name__=='__main__':main()
 
